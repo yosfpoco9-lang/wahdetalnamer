@@ -217,6 +217,7 @@ if(Math.abs(x)>m.b-5||Math.abs(z)>m.b-5||av.some(p=>Math.hypot(x-p[0],z-p[1])<9)
 if(!sp)continue;const v=mkTruck();v.x=sp.x;v.z=sp.z;v.th=sp.th;v.g.position.set(v.x,0,v.z);v.g.rotation.y=v.th;S.add(v.g);OM.push(...v.ms);updObs(v);OB.push(...v.obs);VEH.push(v)}}
 function smokeAt(x,y,z){const s=new THREE.Mesh(smG,new THREE.MeshBasicMaterial({color:0x2a2825,transparent:true,opacity:.5,depthWrite:false}));s.position.set(x+(Math.random()-.5),y,z+(Math.random()-.5));s.v=new THREE.Vector3((Math.random()-.5)*.5,1.6,(Math.random()-.5)*.5);s.sm=1;s.l=s.L=1.6+Math.random();s.s0=.5;s.scale.setScalar(.5);S.add(s);PT.push(s)}
 function vehHit(p,X){if(X.nm=='عربية')return;const rk=X.nm!='قنبلة';for(const v of VEH){if(v.dead)continue;if(Math.hypot(v.x-p.x,v.z-p.z)<4.8&&p.y<4.5){v.hp-=rk?1:.5;if(v.hp<=.001)vehKill(v);else feed('🚙 العربية اتضررت')}}}
+const VBUL=3000;function vehDmg(v,a){if(v.dead)return;v.hp-=a;if(v.hp<=.001)vehKill(v)}
 function vehKill(v){if(v.dead)return;v.dead=1;if(vm&&vm.v===v)dismount(1);v.g.traverse(o=>{if(o.isMesh)o.material=charM});v.g.rotation.z=.07;v.tFl.visible=false;boom(new THREE.Vector3(v.x,1.2,v.z),{splash:7,dmg:6,nm:'عربية'});feed('💥 العربية اتدمرت')}
 function vehAct(){if(st!='play'||dead)return;if(vm){dismount(0);return}if(vNear)mount(vNear.v,vNear.mode)}
 function mount(v,mode){if(v.occ||v.dead)return;vm={v,mode};v.occ=1;v.obs.forEach(b=>{const i=OB.indexOf(b);if(i>=0)OB.splice(i,1)});v.ms.forEach(m=>{const i=OM.indexOf(m);if(i>=0)OM.splice(i,1)});
@@ -233,6 +234,7 @@ const fx=-Math.sin(v.th),fz=-Math.cos(v.th);v.x+=fx*v.sp*dt;v.z+=fz*v.sp*dt;
 let hit=0;for(const o of[1.7,0,-1.7]){const q={x:v.x+fx*o,z:v.z+fz*o},ox=q.x,oz=q.z;push(q,1.15);const dx=q.x-ox,dz=q.z-oz;if(dx||dz){v.x+=dx;v.z+=dz;hit=1}}
 if(hit)v.sp*=Math.max(0,1-4*dt);
 v.g.position.set(v.x,0,v.z);v.g.rotation.y=v.th;v.wh.forEach(w=>w.rotation.x-=v.sp*dt/.52);
+if(Math.abs(v.sp)>2.5&&!dead){const c=Math.cos(v.th),s=Math.sin(v.th);for(const e of E.slice()){const dx=e.g.position.x-v.x,dz=e.g.position.z-v.z,lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)<1.6&&lz>-3.3&&lz<3.4){dmgE(e,999,0,0,'دهس');hitT=.15;$('hm').style.opacity=1}}}
 pos.x=v.x;pos.z=v.z;let d=v.th-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*5)}
 function vehCam(){const v=vm.v;if(vm.mode=='drive'){const b=MP.b+.5;C.position.set(Math.max(-b,Math.min(b,v.x+Math.sin(yaw)*7.5)),3.7,Math.max(-b,Math.min(b,v.z+Math.cos(yaw)*7.5)))}
 else{v.tur.getWorldPosition(_tw);C.position.set(_tw.x+Math.sin(yaw)*.85,_tw.y+.6,_tw.z+Math.cos(yaw)*.85)}}
@@ -244,7 +246,7 @@ if(o){dmgE(o,.85*(h.object.userData.head?2.5:1),0,h.object.userData.head,'رشا
 else if(v.tc%2){rc.setFromCamera({x:0,y:0},C);tracer(_mz.clone(),rc.ray.origin.clone().addScaledVector(rc.ray.direction,120),0xffd36a)}}
 function vehUpdate(dt){if(hp<=0&&vm)dismount(1);
 for(const v of VEH){if(v.ft>0){v.ft-=dt;if(v.ft<=0)v.tFl.visible=false}
-if(v.dead||v.hp<1){v.sk-=dt;if(v.sk<=0){v.sk=v.dead?.22:.4;smokeAt(v.x-Math.sin(v.th)*1.6,1.9,v.z-Math.cos(v.th)*1.6);if(v.dead)spark(new THREE.Vector3(v.x,1.6,v.z),0xff8a2a,2,2)}}}
+if(v.dead||v.hp<.6){v.sk-=dt;if(v.sk<=0){v.sk=v.dead?.22:.4;smokeAt(v.x-Math.sin(v.th)*1.6,1.9,v.z-Math.cos(v.th)*1.6);if(v.dead)spark(new THREE.Vector3(v.x,1.6,v.z),0xff8a2a,2,2)}}}
 if(vm&&vm.mode=='gun'){vm.v.tur.rotation.y=yaw-vm.v.th;vm.v.tur.rotation.x=pitch}
 vNear=null;
 if(!vm&&!dead&&st=='play'&&!(CT&&CF[1].c==='me')){let bd=1e9;for(const v of VEH){if(v.dead||v.occ)continue;const dx=pos.x-v.x,dz=pos.z-v.z,c=Math.cos(v.th),s=Math.sin(v.th),lx=dx*c-dz*s,lz=dx*s+dz*c;let mode=null;
@@ -408,7 +410,7 @@ for(let p=0;p<(X.pel||1);p++){const h=trace(tg,w,(Math.random()-.5)*2*sp0,(Math.
 if(h){const o0=h.object.userData.en;if(!X.splash)spark(h.point,o0?0xb02418:0xcfc8b8,o0?5:6,o0?3:2.2);if(!o0&&!X.splash)decal(h);tracer(gun.localToWorld(new THREE.Vector3(0,0,X.fz)),h.point);const o=h.object.userData.en;if(X.splash){const pp=h.point.clone(),dl=C.position.distanceTo(pp)/BAL[w].v*1000;setTimeout(()=>{if(st=='play')boom(pp,X)},dl)}else if(o){dmgE(o,X.dmg*(h.object.userData.head?(X.hs||2.5):1),0,h.object.userData.head);hit=true}}}
 if(hit){hitT=.15;$('hm').style.opacity=1}
 if(ammo[w]<=0)reload()}
-function hurt(d,s){if(iv>0)return;if(s)lastBy=s;hp-=d;shk=Math.min(1,shk+d/20+.3);dArc(s);$('dm').style.opacity=.45;setTimeout(()=>$('dm').style.opacity=0,200);try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+function hurt(d,s){if(vm){if(s)vehDmg(vm.v,1/VBUL);return}if(iv>0)return;if(s)lastBy=s;hp-=d;shk=Math.min(1,shk+d/20+.3);dArc(s);$('dm').style.opacity=.45;setTimeout(()=>$('dm').style.opacity=0,200);try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
 // input
 let mv=null,lk=null,jx=0,jy=0;const keys={};
 const onBtn=t=>t.closest&&t.closest('.b,.nt');
@@ -426,7 +428,7 @@ const LD=[];
 function buildWs(){$('ws').innerHTML='';LD.forEach(i=>{const b=document.createElement('div');b.className='b wb';b.dataset.i=i;b.textContent=W[i].s;$('ws').appendChild(b);b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();if(st=='play')setW(i)},{passive:false});b.addEventListener('mousedown',()=>{if(st=='play')setW(i)})})}
 const WK=['rifle','sniper','pistol','shotgun','lmg','rpg'];
 btn('br',()=>{if(st=='play')reload()});
-btn('bz',()=>{if(!vm&&ZF[w]&&!rl){zoom=1-zoom;$('sc').className='s'+w+(ZR[w]?' rd':'');$('sc').style.display=zoom?'block':'none';gun.visible=!zoom}});
+btn('bz',()=>{if(!vm&&ZF[w]&&rl<=0){zoom=1-zoom;$('sc').className='s'+w+(ZR[w]?' rd':'');$('sc').style.display=zoom?'block':'none';gun.visible=!zoom}});
 let jmpY=0,jmpV=0,crh=0,pXp=0,crhV=0,swT=0;
 function setCrh(v){crh=v?1:0;const b=$('bc');if(b)b.classList.toggle('on',!!crh)}
 function doJump(){if(st=='play'&&!dead&&!vm&&jmpY<=0&&jmpV<=0){setCrh(0);jmpV=5.5}}
@@ -449,7 +451,7 @@ C.fov+=((zoom?(ZF[w]||11):75)-C.fov)*Math.min(1,dt*12);C.updateProjectionMatrix(
 kick*=Math.pow(.001,dt);gun.position.z=-.55+kick*.3;
 if(knT>0){knT-=dt;if(knT<=0){KM.visible=false;GM.forEach((g,k)=>g.visible=k==w)}}if(flT>0){flT-=dt;if(flT<=0){fl.visible=false;mzS.visible=false;fLight.intensity=0}}
 if(hitT>0){hitT-=dt;if(hitT<=0)$('hm').style.opacity=0}
-cd-=dt;if(rl>0){rl-=dt;if(rl<=0){const n=Math.min(W[w].mag-ammo[w],res[w]);ammo[w]+=n;res[w]-=n}}
+cd-=dt;if(rl>0){rl-=dt;if(rl<=0){rl=0;const n=Math.min(W[w].mag-ammo[w],res[w]);ammo[w]+=n;res[w]-=n}}
 if(vm){if(vm.mode=='gun'&&!dead&&cd<=0&&fireHeld)mgShoot()}else if(!dead&&rl<=0&&cd<=0&&((W[w].auto&&fireHeld)||fireEdge))shoot();
 fireEdge=0;
 if(spawnQ>0){banT-=dt;if(banT<=0){const a=Math.random()*6.28,d=(35+Math.random()*25)*MP.b/85;mk(Math.max(-MP.b,Math.min(MP.b,pos.x+Math.cos(a)*d)),Math.max(-MP.b,Math.min(MP.b,pos.z+Math.sin(a)*d)));spawnQ--;banT=Math.max(.5,1.6-wave*.08)}}
