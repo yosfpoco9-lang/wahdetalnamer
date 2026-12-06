@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>وحدة النمر</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="top" class="h">الموجة 1 · الإصابات 0</div>
+<div id="hp" class="h"><div id="hpr"><span id="hpn">100%</span><span class="ht">♥</span></div><div id="hpb"><div id="hpf"></div></div><div id="amr"><span id="wn">الرشاش</span><span id="am"><b id="amc">30</b><small id="ams">/150</small></span><span id="gc">💣 2</span></div></div>
+<div id="xp" class="h"></div>
+<div id="cx" class="h"></div><div id="hm" class="h">✕</div>
+<div id="tb"><b id="tsa">0</b><div class="tbar"><i id="tba"></i></div><div class="tbar"><i id="tbb"></i></div><b id="tsb">0</b></div><div id="tw"></div><canvas id="mm" width="120" height="120"></canvas><div id="kf"></div><div id="vg"></div><div id="sc"><i id="scb"></i></div><div id="dm"></div><div id="bn" class="h"></div><div id="fc">🚩 معاك علم العدو — المسدس فقط</div>
+<div id="js"><div id="jk"></div></div>
+<div id="acts"><div class="b" id="bk">سكين</div><div class="b" id="bg">قنبلة</div><div class="b" id="bj">قفز</div><div class="b" id="bz">تقريب</div><div class="b" id="bh">إمساك</div><div class="b" id="bf">إطلاق</div><div class="b" id="bc">انحناء</div><div class="b" id="bv">ركوب</div><div class="b" id="br">تعمير</div></div><div id="ws"></div>
+<!-- شاشة تدوير الهاتف للوضع الأفقي -->
+<div id="rotate-screen" class="rotate-screen">
+  <div class="rotate-box">
+    <div class="rotate-icon">📱</div>
+    <h2>وضع العمليات الأفقي مطلوب</h2>
+    <p>لف الموبايل بالعرض لبدء مهمة «وحدة النمر»</p>
+  </div>
+</div>
+
+<!-- الواجهة الرئيسية -->
+<section id="main-menu" class="tu-menu" dir="rtl">
+  <div class="tu-bg-grid"></div>
+  <div class="tu-scanlines"></div>
+
+  <header class="tu-header">
+    <div class="tu-brand">
+      <div class="tu-emblem">★</div>
+      <div class="tu-title-wrap">
+        <h1 class="tu-title">وحدة النمر</h1>
+        <span class="tu-subtitle">TIGER UNIT // غرفة العمليات التكتيكية</span>
+      </div>
+    </div>
+    <button type="button" id="lan-open" class="tu-lan-btn">👥 مع الأصدقاء (واي فاي)</button>
+    <div class="tu-status-bar">
+      <span class="tu-status-dot"></span>
+      <span class="tu-status-text">الاتصال مؤمّن • جاهز للانتشار</span>
+    </div>
+  </header>
+
+  <main class="tu-body">
+    <aside class="tu-panel tu-mission-panel">
+      <div class="tu-panel-head">
+        <span class="tu-tag">01</span>
+        <h2>وضع العملية</h2>
+      </div>
+
+      <div class="tu-mode-list" id="mode-selector">
+        <button type="button" class="tu-mode-btn active" data-mode="tdm">
+          <div class="tu-mode-top">
+            <span class="tu-mode-name">🎯 مواجهة فرق</span>
+            <span class="tu-mode-badge">30 نقطة</span>
+          </div>
+          <span class="tu-mode-desc">فريقك 6 ضد 6 لاعبين مع العدو + رادار وقنابل</span>
+        </button>
+        <button type="button" class="tu-mode-btn" data-mode="waves">
+          <div class="tu-mode-top">
+            <span class="tu-mode-name">🌊 موجات</span>
+            <span class="tu-mode-badge">بقاء</span>
+          </div>
+          <span class="tu-mode-desc">صدّ موجات متتالية ومتصاعدة من الأعداء</span>
+        </button>
+        <button type="button" class="tu-mode-btn" data-mode="ctf">
+          <div class="tu-mode-top">
+            <span class="tu-mode-name">🚩 وضع العلم</span>
+            <span class="tu-mode-badge">3 أهداف</span>
+          </div>
+          <span class="tu-mode-desc">علم لكل فريق: خد علم العدو وادافع عن علمك</span>
+        </button>
+      </div>
+
+      <div class="tu-sub-label">الخريطة</div>
+      <div class="tu-mode-list tu-maps" id="map-selector">
+        <button type="button" class="tu-mode-btn tu-mapb active" data-map="airport"><div class="tu-mode-top"><span class="tu-mode-name">✈️ المطار</span></div></button>
+        <button type="button" class="tu-mode-btn tu-mapb" data-map="hangar"><div class="tu-mode-top"><span class="tu-mode-name">🏭 الحظيرة</span></div></button>
+        <button type="button" class="tu-mode-btn tu-mapb" data-map="port"><div class="tu-mode-top"><span class="tu-mode-name">⚓ الميناء</span></div></button>
+      </div>
+
+      <button type="button" id="start-game-btn" class="tu-start-btn">
+        <span>ابدأ المهمة</span>
+        <small>DEPLOY</small>
+      </button>
+    </aside>
+
+    <section class="tu-panel tu-armory-panel">
+      <div class="tu-panel-head">
+        <div class="tu-panel-head-right">
+          <span class="tu-tag">02</span>
+          <h2>التجهيز والتسليح</h2>
+        </div>
+        <div class="tu-head-actions">
+          <button type="button" id="att-open" class="tu-att-btn">🔧 الملحقات</button>
+          <span class="tu-counter" id="weapon-count-badge">تم اختيار 2 / 2</span>
+        </div>
+      </div>
+
+      <div class="tu-weapon-grid" id="weapon-grid">
+        <button type="button" class="tu-weapon-card selected" data-weapon="rifle">
+          <span class="tu-weapon-slot">أساسي</span>
+          <div class="tu-weapon-name">الرشاش</div>
+          <div class="tu-weapon-role">متوازن • مدى متوسط</div>
+          <div class="tu-stat"><span style="width: 72%"></span></div>
+        </button>
+        <button type="button" class="tu-weapon-card selected" data-weapon="sniper">
+          <span class="tu-weapon-slot">ثانوي</span>
+          <div class="tu-weapon-name">القناصة</div>
+          <div class="tu-weapon-role">منظار تقريب • ضرر عالٍ</div>
+          <div class="tu-stat"><span style="width: 95%"></span></div>
+        </button>
+        <button type="button" class="tu-weapon-card" data-weapon="pistol">
+          <span class="tu-weapon-slot"></span>
+          <div class="tu-weapon-name">المسدس</div>
+          <div class="tu-weapon-role">خفيف • تعمير سريع</div>
+          <div class="tu-stat"><span style="width: 45%"></span></div>
+        </button>
+        <button type="button" class="tu-weapon-card" data-weapon="shotgun">
+          <span class="tu-weapon-slot"></span>
+          <div class="tu-weapon-name">الشوزن</div>
+          <div class="tu-weapon-role">مدى قريب • طلقات متناثرة</div>
+          <div class="tu-stat"><span style="width: 88%"></span></div>
+        </button>
+        <button type="button" class="tu-weapon-card" data-weapon="lmg">
+          <span class="tu-weapon-slot"></span>
+          <div class="tu-weapon-name">الرشاش الخفيف</div>
+          <div class="tu-weapon-role">مخزن كبير • إطلاق كثيف</div>
+          <div class="tu-stat"><span style="width: 78%"></span></div>
+        </button>
+        <button type="button" class="tu-weapon-card" data-weapon="rpg">
+          <span class="tu-weapon-slot"></span>
+          <div class="tu-weapon-name">القاذف الصاروخي</div>
+          <div class="tu-weapon-role">انفجار • ضرر جماعي</div>
+          <div class="tu-stat"><span style="width: 100%"></span></div>
+        </button>
+      </div>
+    </section>
+  </main>
+</section>
+
+<!-- ردهة اللعب مع الأصدقاء (واي فاي محلي) -->
+<section id="lan" class="tu-menu lan hidden" dir="rtl">
+  <div class="tu-bg-grid"></div>
+  <header class="lan-head">
+    <button type="button" id="lan-back" class="lan-btn lan-ghost">رجوع</button>
+    <h2>اللعب مع الأصدقاء</h2>
+    <span class="lan-wifi">📶 واي فاي محلي</span>
+  </header>
+
+  <div id="lan-home" class="lan-screen">
+    <label for="lan-name">اسمك في اللعبة</label>
+    <input id="lan-name" maxlength="14" placeholder="اكتب اسمك" autocomplete="off">
+    <div class="lan-row">
+      <button type="button" id="lan-create" class="lan-btn lan-main">إنشاء غرفة</button>
+      <button type="button" id="lan-find" class="lan-btn">البحث عن غرف</button>
+    </div>
+    <p id="lan-note" class="lan-note"></p>
+  </div>
+
+  <div id="lan-scan" class="lan-screen hide">
+    <div id="lan-rooms"></div>
+    <button type="button" id="lan-scan-back" class="lan-btn lan-ghost">إلغاء</button>
+  </div>
+
+  <div id="lan-room" class="lan-screen hide">
+    <div class="lan-roomhead"><b id="lan-title"></b><span id="lan-total"></span></div>
+    <div class="lan-teams">
+      <div class="lan-team lan-a"><h3>الفريق الأزرق <b id="lan-ca">0</b></h3><ul id="lan-la"></ul></div>
+      <div class="lan-team lan-b"><h3>الفريق الأحمر <b id="lan-cb">0</b></h3><ul id="lan-lb"></ul></div>
+    </div>
+    <div class="lan-row">
+      <button type="button" id="lan-shuffle" class="lan-btn">إعادة التوزيع</button>
+      <button type="button" id="lan-start" class="lan-btn lan-main" disabled>ابدأ (قريبًا)</button>
+      <button type="button" id="lan-leave" class="lan-btn lan-ghost">خروج</button>
+    </div>
+  </div>
+  <div id="lan-toast"></div>
+</section>
+
+
+<!-- شاشة الملحقات -->
+<section id="att" class="tu-menu att hidden" dir="rtl">
+  <div class="tu-bg-grid"></div>
+  <header class="att-head">
+    <button type="button" id="att-back" class="att-btn att-ghost">رجوع</button>
+    <h2>🔧 الملحقات</h2>
+    <div class="att-head-r">
+      <button type="button" id="att-reset" class="att-btn">إزالة ملحقات السلاح</button>
+      <button type="button" id="att-reset-all" class="att-btn att-ghost">إعادة ضبط الكل</button>
+    </div>
+  </header>
+  <div class="att-body">
+    <nav id="att-tabs" class="att-tabs"></nav>
+    <div class="att-mid">
+      <div id="att-slots" class="att-slots"></div>
+      <div id="att-info" class="att-info"></div>
+    </div>
+    <aside class="att-stats">
+      <div class="att-stats-h">إحصائيات <b id="att-stats-title"></b></div>
+      <div id="att-stats-body"></div>
+      <div class="att-note">الملحقات بتتطبق على السلاح أول ما تبدأ المهمة.</div>
+    </aside>
+  </div>
+</section>
+
+<div id="da"></div>
+<div id="dth" class="nt hide"><div class="dt1">لقد قُتلت من قبل <b id="dkn"></b> <small id="dkw"></small></div><div class="dt2"><span>الوقت المتبقي</span><b id="dcd">5</b><button id="drs">إعادة الانتشار</button></div></div>
+<div id="sbd" class="nt hide"><div class="sbh">لوحة النتائج</div><div class="sbg" id="sbb"></div><div class="sft"><span class="mpn"></span><span id="sbt"></span></div></div>
+<div id="eor" class="nt hide"><div class="sbh">نهاية الدورة</div><h2 id="eth"></h2><div class="sbg" id="etb"></div><div class="sft"><span>الجولة القادمة تبدأ في <b id="ecd">00:15</b></span><button id="eml">القائمة</button></div></div>
+<div class="ov hide" id="over"><h1>انتهت المعركة</h1><p id="res"></p><button id="again">العب مرة أخرى</button></div>
+<script src="three.min.js"></script>
+<script src="menu.js"></script>
+<script src="lan.js"></script>
+<script src="game.js"></script>
+<script src="att.js"></script>
+</body>
+</html>
