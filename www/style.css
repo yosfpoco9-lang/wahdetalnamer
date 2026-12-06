@@ -1,0 +1,528 @@
+:root{--ink:#22313a;--acc:#d8541a;box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#cfe3f0;font-family:Tajawal,system-ui,sans-serif;color:var(--ink);touch-action:none;-webkit-user-select:none;user-select:none}
+canvas{display:block}
+.h{position:fixed;font-weight:800;pointer-events:none;text-shadow:0 1px 3px #fff}
+#top{top:calc(env(safe-area-inset-top,0px) + 8px);left:0;right:0;text-align:center;font-size:18px}
+#hp{left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:150px;font-size:16px}
+#hpb{height:12px;border:2px solid var(--ink);border-radius:7px;background:#fff9;overflow:hidden;margin-top:3px}
+#hpf{height:100%;width:100%;background:#2f8f4a}
+#am{right:12px;top:calc(env(safe-area-inset-top,0px) + 36px);font-size:22px}
+#cx{left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid #d8541a;border-radius:50%}
+#hm{left:50%;top:50%;font-size:26px;color:#d8541a;margin:-17px 0 0 -9px;opacity:0}
+#sc{position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(circle at 50% 50%,transparent 0 30%,#000 31%)}
+#sc::after{content:"";position:absolute;left:50%;top:50%;width:62vmin;height:1px;margin-left:-31vmin;background:#d8541a}
+#vg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,rgba(20,15,5,.3) 100%)}
+#dm{position:fixed;inset:0;pointer-events:none;background:#c00;opacity:0;transition:opacity .25s}
+#bn{left:0;right:0;top:26%;text-align:center;font-size:40px;color:var(--acc);opacity:0;transition:opacity .4s}
+.b{position:fixed;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#22313acc;color:#fff;font-weight:800;font-size:14px;text-align:center}
+#bf{right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 40px);width:84px;height:84px;background:#d8541ae6;font-size:18px}
+#bw{right:120px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);width:58px;height:58px}
+#br{right:22px;bottom:calc(env(safe-area-inset-bottom,0px) + 140px);width:58px;height:58px}
+#bz{right:96px;bottom:calc(env(safe-area-inset-bottom,0px) + 105px);width:58px;height:58px;display:none}
+#js{position:fixed;width:110px;height:110px;margin:-55px 0 0 -55px;border:3px solid #22313a88;border-radius:50%;display:none;pointer-events:none}
+#jk{position:absolute;left:35px;top:35px;width:40px;height:40px;border-radius:50%;background:#22313acc}
+#ws{position:fixed;top:calc(env(safe-area-inset-top,0px) + 68px);right:10px;display:grid;grid-template-columns:repeat(3,50px);gap:5px}
+.wb{position:static;width:50px;height:32px;border-radius:9px;font-size:12px}.wb.on{background:#d8541a}
+#lo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(340px,92vw)}.lc{padding:10px 4px;border:2px solid #22313a55;border-radius:12px;background:#fff9;font-weight:800;font-size:15px}.lc small{display:block;font-weight:500;font-size:11px;margin-top:3px}.lc.on{border-color:#d8541a;background:#d8541a;color:#fff}#go:disabled{opacity:.4}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#cfe3f0f2;text-align:center;padding:24px}
+.ov h1{font-size:46px;margin:0;color:var(--acc)}
+.ov p{margin:0;max-width:330px;line-height:1.8;font-size:17px}
+button{font:800 22px Tajawal,sans-serif;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px 40px}
+.hide{display:none}
+#rot{position:fixed;inset:0;z-index:9;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:#cfe3f0;font-size:22px;font-weight:800;text-align:center;padding:30px}
+@media (orientation:portrait){#rot{display:flex}}
+#hp{left:calc(env(safe-area-inset-left,0px) + 12px)}#am{right:calc(env(safe-area-inset-right,0px) + 12px)}#ws{right:calc(env(safe-area-inset-right,0px) + 10px)}
+@media (orientation:landscape){.ov{gap:8px;padding:8px}.ov h1{font-size:32px}.ov p{font-size:14px;max-width:560px;line-height:1.5}#lo{grid-template-columns:repeat(6,1fr);width:min(700px,94vw)}.lc{font-size:13px;padding:8px 2px}button{padding:10px 30px;font-size:19px}#top{font-size:16px}
+#bf{right:calc(env(safe-area-inset-right,0px) + 30px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px)}#br{right:calc(env(safe-area-inset-right,0px) + 130px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px)}#bw{right:calc(env(safe-area-inset-right,0px) + 30px);bottom:calc(env(safe-area-inset-bottom,0px) + 120px)}#bz{right:calc(env(safe-area-inset-right,0px) + 100px);bottom:calc(env(safe-area-inset-bottom,0px) + 120px)}}
+
+#md{display:flex;gap:8px}.mc{flex:1;padding:10px 14px;border:2px solid #22313a55;border-radius:12px;background:#fff9;font-weight:800;font-size:15px}.mc small{display:block;font-weight:500;font-size:11px;margin-top:3px}.mc.on{border-color:#d8541a;background:#d8541a;color:#fff}
+#tb{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);display:none;align-items:center;gap:6px;pointer-events:none;font-weight:800;direction:ltr;font-size:18px}
+.tbar{width:min(190px,26vw);height:14px;background:#22313a55;border:2px solid #22313a;border-radius:8px;overflow:hidden}.tbar i{display:block;height:100%;width:0}#tba{background:#2f7fd8}#tbb{background:#d8372a;margin-left:auto}
+#tw{position:fixed;top:calc(env(safe-area-inset-top,0px) + 34px);left:50%;transform:translateX(-50%);display:none;font-weight:800;font-size:14px;padding:1px 14px;border-radius:9px;background:#2f7fd8;color:#fff;pointer-events:none}
+#mm{position:fixed;left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 8px);width:120px;height:120px;border:2px solid #22313a;border-radius:10px;background:#2a6a8acc;display:none;pointer-events:none}
+#kf{position:fixed;left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 136px);font-size:13px;font-weight:800;pointer-events:none;text-shadow:0 1px 3px #fff}
+#bg{right:calc(env(safe-area-inset-right,0px) + 200px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:58px;height:58px}
+
+/* ===== واجهة وحدة النمر (القائمة الرئيسية) ===== */
+:where(.tu-menu) button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;border-radius:0;text-align:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:root {
+  --tu-bg: #0b0f0c;
+  --tu-panel: rgba(18, 24, 20, 0.92);
+  --tu-card: rgba(26, 35, 28, 0.85);
+  --tu-border: rgba(145, 168, 130, 0.28);
+  --tu-olive: #566e4a;
+  --tu-amber: #e2a72e;
+  --tu-amber-glow: rgba(226, 167, 46, 0.35);
+  --tu-text: #eef2e9;
+  --tu-muted: #98a692;
+  --tu-green: #4ade80;
+}
+
+.tu-menu, .tu-menu *, .rotate-screen, .rotate-screen * {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.tu-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) calc(env(safe-area-inset-right, 0px) + 14px) calc(env(safe-area-inset-bottom, 0px) + 10px) calc(env(safe-area-inset-left, 0px) + 14px);
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  font-family: "Cairo", "Tajawal", "Segoe UI", Tahoma, sans-serif;
+  color: var(--tu-text);
+  background:
+    radial-gradient(circle at 20% 20%, rgba(86, 110, 74, 0.25), transparent 55%),
+    radial-gradient(circle at 85% 80%, rgba(226, 167, 46, 0.14), transparent 50%),
+    var(--tu-bg);
+}
+
+.tu-menu.hidden {
+  display: none !important;
+}
+
+/* خلفية شبكة الرادار والخطوط التكتيكية */
+.tu-bg-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(145, 168, 130, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(145, 168, 130, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.tu-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 3px,
+    rgba(0, 0, 0, 0.16) 4px
+  );
+}
+
+/* الشريط العلوي */
+.tu-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--tu-panel);
+  border: 1px solid var(--tu-border);
+  border-right: 4px solid var(--tu-amber);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  flex-shrink: 0;
+}
+
+.tu-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tu-emblem {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--tu-amber), #9c6b11);
+  color: #111;
+  font-size: 18px;
+  font-weight: 900;
+  clip-path: polygon(20% 0, 100% 0, 80% 100%, 0 100%);
+}
+
+.tu-title {
+  font-size: clamp(16px, 2.5vw, 22px);
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  line-height: 1.1;
+}
+
+.tu-subtitle {
+  display: block;
+  font-size: 10px;
+  color: var(--tu-muted);
+  letter-spacing: 1px;
+}
+
+.tu-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--tu-muted);
+  background: rgba(0, 0, 0, 0.35);
+  padding: 4px 10px;
+  border: 1px solid var(--tu-border);
+}
+
+.tu-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tu-green);
+  box-shadow: 0 0 8px var(--tu-green);
+}
+
+/* التقسيم الرئيسي (يمين وشمال) */
+.tu-body {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 10px;
+}
+
+.tu-panel {
+  background: var(--tu-panel);
+  border: 1px solid var(--tu-border);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+
+.tu-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(145, 168, 130, 0.2);
+  flex-shrink: 0;
+}
+
+.tu-panel-head-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tu-panel-head h2 {
+  font-size: clamp(12px, 1.7vw, 14px);
+  font-weight: 700;
+  color: var(--tu-text);
+}
+
+.tu-tag {
+  font-size: 10px;
+  font-weight: 800;
+  color: #111;
+  background: var(--tu-amber);
+  padding: 1px 6px;
+}
+
+.tu-counter {
+  font-size: 11px;
+  color: var(--tu-amber);
+  font-weight: 700;
+}
+
+/* أوضاع اللعب */
+.tu-mode-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.tu-mode-btn {
+  flex: 1;
+  text-align: right;
+  background: var(--tu-card);
+  border: 1px solid var(--tu-border);
+  border-right: 3px solid transparent;
+  color: var(--tu-text);
+  padding: 7px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.tu-mode-btn:active {
+  transform: scale(0.98);
+}
+
+.tu-mode-btn.active {
+  background: rgba(226, 167, 46, 0.12);
+  border-color: var(--tu-amber);
+  border-right: 4px solid var(--tu-amber);
+}
+
+.tu-mode-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tu-mode-name {
+  font-size: clamp(12px, 1.7vw, 15px);
+  font-weight: 800;
+}
+
+.tu-mode-badge {
+  font-size: 10px;
+  padding: 1px 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--tu-amber);
+  border: 1px solid rgba(226, 167, 46, 0.35);
+}
+
+.tu-mode-desc {
+  font-size: clamp(10px, 1.2vw, 11px);
+  color: var(--tu-muted);
+}
+
+/* ملخص السلاحين */
+.tu-loadout-summary {
+  display: flex;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid var(--tu-border);
+  padding: 5px 8px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tu-slot-readout {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.tu-slot-label {
+  font-size: 9px;
+  color: var(--tu-muted);
+}
+
+.tu-slot-readout strong {
+  font-size: 12px;
+  color: var(--tu-amber);
+}
+
+.tu-slot-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--tu-border);
+}
+
+/* زرار ابدأ المهمة */
+.tu-start-btn {
+  flex-shrink: 0;
+  border: none;
+  cursor: pointer;
+  padding: 9px 14px;
+  background: linear-gradient(135deg, #f0b429, #c48414);
+  color: #111510;
+  font-family: inherit;
+  font-weight: 900;
+  font-size: clamp(14px, 2vw, 17px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 0 18px var(--tu-amber-glow);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  transition: transform 0.1s, filter 0.15s;
+}
+
+.tu-start-btn small {
+  font-size: 10px;
+  letter-spacing: 2px;
+  opacity: 0.75;
+}
+
+.tu-start-btn:active {
+  transform: scale(0.97);
+  filter: brightness(1.08);
+}
+
+/* شبكة الأسلحة الـ 6 */
+.tu-weapon-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.tu-weapon-card {
+  position: relative;
+  text-align: right;
+  background: var(--tu-card);
+  border: 1px solid var(--tu-border);
+  color: var(--tu-text);
+  padding: 8px 9px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: inherit;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+
+.tu-weapon-card:active {
+  transform: scale(0.97);
+}
+
+.tu-weapon-card.selected {
+  background: linear-gradient(160deg, rgba(226, 167, 46, 0.2), rgba(26, 35, 28, 0.92));
+  border-color: var(--tu-amber);
+  box-shadow: inset 0 0 12px rgba(226, 167, 46, 0.18);
+}
+
+.tu-weapon-slot {
+  align-self: flex-end;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 6px;
+  min-height: 15px;
+  color: #111;
+  background: transparent;
+}
+
+.tu-weapon-card.selected .tu-weapon-slot {
+  background: var(--tu-amber);
+}
+
+.tu-weapon-name {
+  font-size: clamp(12px, 1.6vw, 15px);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.tu-weapon-role {
+  font-size: clamp(9px, 1.15vw, 11px);
+  color: var(--tu-muted);
+}
+
+.tu-stat {
+  height: 4px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-top: 4px;
+}
+
+.tu-stat span {
+  display: block;
+  height: 100%;
+  background: var(--tu-olive);
+}
+
+.tu-weapon-card.selected .tu-stat span {
+  background: var(--tu-amber);
+}
+
+/* شاشة تدوير الهاتف (تظهر فقط بالوضع الرأسي) */
+.rotate-screen {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: var(--tu-bg);
+  color: var(--tu-text);
+  font-family: "Cairo", "Tajawal", sans-serif;
+  place-items: center;
+  text-align: center;
+  padding: 20px;
+}
+
+.rotate-box {
+  border: 1px solid var(--tu-amber);
+  background: var(--tu-panel);
+  padding: 24px 20px;
+  max-width: 300px;
+}
+
+.rotate-icon {
+  font-size: 36px;
+  margin-bottom: 10px;
+  display: inline-block;
+  transform: rotate(90deg);
+}
+
+.rotate-box h2 {
+  font-size: 16px;
+  color: var(--tu-amber);
+  margin-bottom: 6px;
+}
+
+.rotate-box p {
+  font-size: 13px;
+  color: var(--tu-muted);
+}
+
+@media (orientation: portrait) {
+  .rotate-screen {
+    display: grid;
+  }
+}
+
+/* ===== HUD على طراز اللعبة الأصلية ===== */
+#hp{width:176px;padding:6px 9px 7px;background:#0b1117b3;color:#fff;border-left:3px solid #e2a72e;border-radius:4px;text-shadow:none;font-size:13px}
+#hpr{display:flex;justify-content:flex-end;align-items:center;gap:5px;font-size:14px}.ht{color:#ff6b7d}
+#hpb{height:8px;margin-top:3px;border:0;border-radius:2px;background:#ffffff33}
+#hpf{background:linear-gradient(90deg,#8fd0ff,#fff);transition:width .2s}#hp.low #hpf{background:#d8372a}#hp.low #hpn{color:#ff6b6b}
+#amr{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-top:5px;direction:ltr}
+#wn{font-size:11px;opacity:.85;direction:rtl}#am{font-size:21px}#am small{font-size:12px;opacity:.7;margin-left:2px}#gc{font-size:12px}
+#kf{left:auto;right:calc(env(safe-area-inset-right,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 8px);text-align:right;direction:ltr;font-size:12px;text-shadow:none}
+#kf div{margin-bottom:2px;padding:1px 7px;background:#0b1117b3;color:#fff;border-radius:3px;white-space:nowrap}
+#kf b.bl{color:#6ab0ff}#kf b.r{color:#ff6b5a}#kf i{font-style:normal;opacity:.85;font-size:11px}
+#xp{left:50%;top:60%;transform:translateX(-50%);font-size:22px;color:#5fe3ff;opacity:0;text-shadow:0 1px 3px #000}
+
+/* ===== أسلوب الفيديو ===== */
+#hp{left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:210px;background:#0b1117cc;border-left:0;border-radius:2px}
+#hpf{background:linear-gradient(90deg,#9fd8ff,#fff)}
+#mm{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);left:calc(env(safe-area-inset-left,0px) + 10px);border:1px solid #5ad6f0;border-radius:2px;background:#0b5a70b3}
+#cx{width:14px;height:14px;margin:-7px 0 0 -7px;border:0;border-radius:0;background:linear-gradient(#ff5b8a,#ff5b8a) center/2px 100% no-repeat,linear-gradient(#ff5b8a,#ff5b8a) center/100% 2px no-repeat}
+#sc::after{background:#000;height:2px;margin-top:-1px}
+#sc::before{content:"";position:absolute;left:50%;top:50%;height:62vmin;width:2px;margin:-31vmin 0 0 -1px;background:#000}
+#bt{left:calc(env(safe-area-inset-left,0px) + 148px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:58px;height:58px;display:none}
+#da{position:fixed;left:50%;top:50%;width:46vmin;height:46vmin;margin:-23vmin 0 0 -23vmin;border-radius:50%;border-top:8px solid #ff2828d9;opacity:0;transition:opacity .5s;pointer-events:none}
+.mk{position:fixed;display:none;width:0;height:0;margin:-12px 0 0 -7px;border:7px solid transparent;border-top:11px solid #3fa0ff;pointer-events:none;z-index:2}
+#dth,#sbd,#eor{position:fixed;left:50%;transform:translateX(-50%);z-index:6;background:#0b1117e6;color:#fff;border:1px solid #3a4a58;font-size:13px}
+#dth{top:calc(env(safe-area-inset-top,0px) + 8px);width:min(440px,72vw)}
+.dt1{padding:5px 10px;background:#1b2630;text-align:center}.dt1 small{opacity:.7}
+.dt2{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px}
+#dcd{font-size:34px}
+#drs{border:0;border-radius:2px;background:#e0a020;color:#fff;font:800 14px Tajawal,sans-serif;padding:7px 16px;opacity:.45}#drs.on{opacity:1}
+#sbd,#eor{top:50%;transform:translate(-50%,-50%);width:min(640px,94vw)}
+.sbh{padding:5px 10px;background:#000;font-weight:800}
+.sbg{display:grid;grid-template-columns:1fr 1fr;gap:2px;direction:ltr}
+.tt{text-align:right;padding:3px 10px;font-weight:800;font-size:16px}.tt.bl{background:#1f78c8}.tt.r{background:#c0281f}
+.tm table{width:100%;border-collapse:collapse;font-size:12px}.tm th{padding:3px 6px;background:#161f27;font-weight:700}.tm td{padding:3px 6px;border-top:1px solid #ffffff14;text-align:center}.tm td:first-child{text-align:left}.tm tr.me td{color:#ffd24a}
+.sft{display:flex;justify-content:space-between;align-items:center;padding:5px 10px;font-size:12px}
+#eor h2{margin:0;padding:6px;text-align:center;font-size:30px}#eor h2.w{color:#6ab0ff}#eor h2.l{color:#ff6b5a}
+#eml{border:0;border-radius:2px;background:#e0a020;color:#fff;font:800 12px Tajawal,sans-serif;padding:4px 14px}
+
+.tu-maps{display:flex!important;flex-direction:row!important;gap:6px;margin-top:6px}.tu-maps .tu-mode-btn{flex:1}
+.tu-maps{position:static!important;height:auto!important;min-height:0!important;margin:6px 0!important}
+.tu-maps .tu-mode-btn{min-height:0!important;height:auto!important;padding:6px 8px!important}
+.tu-maps .tu-mode-name{font-size:14px!important}
+.tu-maps{flex:0 0 auto!important}.tu-maps .tu-mode-btn{flex:1 1 0!important;padding:5px 8px!important}
+
+#vg{background:radial-gradient(ellipse at center,transparent 50%,rgba(10,8,4,.5) 100%)}
