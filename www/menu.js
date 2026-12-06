@@ -12,8 +12,6 @@ let selectedWeapons = ["rifle", "sniper"];
 
 const modeButtons = document.querySelectorAll(".tu-mode-btn:not(.tu-mapb)");
 const weaponCards = document.querySelectorAll(".tu-weapon-card");
-const primaryLabel = document.getElementById("primary-weapon-label");
-const secondaryLabel = document.getElementById("secondary-weapon-label");
 const countBadge = document.getElementById("weapon-count-badge");
 
 function refreshWeaponUI() {
@@ -34,8 +32,6 @@ function refreshWeaponUI() {
     }
   });
 
-  primaryLabel.textContent = weaponNames[selectedWeapons[0]] || "—";
-  secondaryLabel.textContent = weaponNames[selectedWeapons[1]] || "—";
   countBadge.textContent = `تم اختيار ${selectedWeapons.length} / 2`;
 }
 
