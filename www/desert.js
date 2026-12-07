@@ -74,7 +74,7 @@
       if (Math.abs(zz) > HB + 6) continue;
       let lo = 1e9, hi = -1e9;
       for (const zs of [.1, st / 2, st - .1]) for (let xx = f.x - ext; xx <= f.x + ext; xx += 2) if (lfAt(f, xx, zz + zs) > minH) { if (xx < lo) lo = xx; if (xx > hi) hi = xx }
-      if (hi >= lo) out.push({ x: (lo + hi) / 2, z: zz + st / 2, hx: (hi - lo) / 2 + 2.2, hz: st / 2 + .15 });
+      if (hi >= lo) out.push({ x: (lo + hi) / 2, z: zz + st / 2, hx: (hi - lo) / 2 + 2.2, hz: st / 2 + .15, t: 1 });
     }
     return out;
   }
@@ -164,7 +164,7 @@
       if (mt && mt.userData && mt.userData.ct) mt = MD.ctA(mt.userData.ct, w > d);
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), mt);
       m.position.set(x, (o.y || 0) + h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); OMd.push(m);
-      if (!o.nc) { const b = { x, z, hx: w / 2 + .4, hz: d / 2 + .4 }; OBd.push(b); if (b.hx >= .6 && b.hz >= .6) PRP.push(b) }
+      if (!o.nc) { const b = { x, z, hx: w / 2 + .4, hz: d / 2 + .4, h: (o.y || 0) + h }; OBd.push(b); if (b.hx >= .6 && b.hz >= .6) PRP.push(b) }
       return m;
     };
     const roofM = mat(0xa89270), sbM = mat(0xb39a6a), wdM = mat(0x6e5a3e);
@@ -172,7 +172,7 @@
       const mx = wallMat(Math.max(1, Math.round(d / 4.5))), mz = wallMat(Math.max(1, Math.round(w / 4.5)));
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), [mx, mx, roofM, roofM, mz, mz]);
       m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); OMd.push(m);
-      const b = { x, z, hx: w / 2 + .4, hz: d / 2 + .4 }; OBd.push(b); PRP.push(b);
+      const b = { x, z, hx: w / 2 + .4, hz: d / 2 + .4, h }; OBd.push(b); PRP.push(b);
       box(w + .5, .45, d + .5, x, z, roofM, { y: h, nc: 1 });
     };
     const tent = (x, z, col) => {
@@ -187,7 +187,7 @@
       [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]].forEach(p => box(.25, 3, .25, x + p[0], z + p[1], wdM, { y: 9.4, nc: 1 }));
     };
     const barrelIt = [], barrelCol = [0x9b3a28, 0x3f5a73, 0x55603a, 0x7a7d80];
-    const barrels = (x, z, n) => { for (let i = 0; i < n; i++) { const bx = x + (i % 3) * 1.05, bz = z + Math.floor(i / 3) * 1.05; barrelIt.push([new T.CylinderGeometry(.42, .42, 1.05, 10), barrelCol[i % 4], bx, .52, bz]); OBd.push({ x: bx, z: bz, hx: .82, hz: .82 }) } };
+    const barrels = (x, z, n) => { for (let i = 0; i < n; i++) { const bx = x + (i % 3) * 1.05, bz = z + Math.floor(i / 3) * 1.05; barrelIt.push([new T.CylinderGeometry(.42, .42, 1.05, 10), barrelCol[i % 4], bx, .52, bz]); OBd.push({ x: bx, z: bz, hx: .82, hz: .82, h: 1.05 }) } };
     const sand = (x, z, w, d) => box(w, 1.2, d, x, z, sbM);
 
     // القاعدتين (نفس التصميم مقلوب): فاضيين حوالين نقطة الظهور
@@ -236,7 +236,7 @@
         const x = cx + rr(-8, 8), z = cz + rr(-8, 8), s = rr(.9, 2.6);
         if (!okAt(x, z, s, 7)) continue;
         rockIt.push([ico, rockCol[rg() * 4 | 0], x, s * .45, z, rg() * 3, rg() * 6, rg() * 3, s * rr(.9, 1.4), s * rr(.7, 1.1), s * rr(.9, 1.4)]);
-        OBd.push({ x, z, hx: s * .95 + .3, hz: s * .95 + .3 });
+        OBd.push({ x, z, hx: s * .95 + .3, hz: s * .95 + .3, h: s });
       }
     }
     const mgm = (items, solid) => { const m = new T.Mesh(mgv(items), new T.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; G.add(m); if (solid) OMd.push(m) };
@@ -262,7 +262,7 @@
 
     // سماء وضباب الصحرا
     const bg = cvt(2, 256, x => { const q = x.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, '#3a78c0'); q.addColorStop(.45, '#8fc1e3'); q.addColorStop(.8, '#e9d9b6'); q.addColorStop(1, '#e9d3a4'); x.fillStyle = q; x.fillRect(0, 0, 2, 256) });
-    MPS.desert = { n: 'الصحرا', b: HB, a: A0, e: E0, r: 9, s: A0, y: -PI / 4, ob: OBd, om: OMd, bg, fog: new T.Fog(0xe9d3a4, 90, 470), hi: 1, si: .95, sp: 1.3 };
+    MPS.desert = { gh: (x, z) => { let m = 0; for (const f of SOLID) { const v = lfAt(f, x, z) - .05; if (v > m) m = v } return m }, n: 'الصحرا', b: HB, a: A0, e: E0, r: 9, s: A0, y: -PI / 4, ob: OBd, om: OMd, bg, fog: new T.Fog(0xe9d3a4, 90, 470), hi: 1, si: .95, sp: 1.3 };
     CRC.desert = [[[-86, 98], [-90, 90], [-82, 104], [-94, 86], [-80, 94]], [[4, -4], [10, 6], [-6, 8], [8, -12], [-10, -4]]];
     TRC.desert = [[-65, 65], [65, -65]];                // العربيتين: واحدة جنب كل قاعدة على الطريق
   }
