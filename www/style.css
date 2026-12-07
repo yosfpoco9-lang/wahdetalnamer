@@ -778,3 +778,64 @@ body.lowhp #vg{background:radial-gradient(ellipse at center,transparent 30%,rgba
 #acts #bv{grid-area:2/1;display:none;background:#2f8f4af2;border-color:#fff;animation:tuPulse 1.6s ease-in-out infinite}
 #acts #bv.on{display:flex}
 #acts #bv::before{content:"\1F699"}
+
+/* ===== تحسين الواجهة الرئيسية (2): خلفية تكتيكية + لمسات الأزرار والكروت ===== */
+#main-menu{background:
+  radial-gradient(circle at 18% 22%,rgba(86,110,74,.30),transparent 52%),
+  radial-gradient(circle at 88% 85%,rgba(226,167,46,.16),transparent 48%),
+  repeating-radial-gradient(circle at 76% 34%,transparent 0 26px,rgba(145,168,130,.045) 26px 27px),
+  linear-gradient(180deg,#0e140f,#080b09)}
+#main-menu::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.6) 100%)}
+#main-menu .tu-bg-grid{background-size:28px 28px,28px 28px;mask-image:radial-gradient(ellipse at center,#000 30%,transparent 90%);-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 90%);overflow:hidden}
+#main-menu .tu-bg-grid::after{content:"";position:absolute;left:-30vmax;top:-45vmax;width:150vmax;height:150vmax;border-radius:50%;background:conic-gradient(from 0deg,rgba(226,167,46,.11) 0deg,rgba(226,167,46,0) 38deg,rgba(226,167,46,0) 360deg);animation:tuSweep 10s linear infinite;will-change:transform;pointer-events:none}
+@keyframes tuSweep{to{transform:rotate(360deg)}}
+
+/* الشريط العلوي */
+.tu-header{background:linear-gradient(90deg,rgba(226,167,46,.10),rgba(18,24,20,.94) 38%);box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.tu-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--tu-amber),transparent);opacity:.55}
+.tu-emblem{animation:tuGlow 3s ease-in-out infinite}
+@keyframes tuGlow{50%{box-shadow:0 0 22px var(--tu-amber-glow),0 0 4px var(--tu-amber)}}
+.tu-subtitle{letter-spacing:1.6px}
+.tu-lan-btn{background:linear-gradient(180deg,rgba(60,80,52,.55),rgba(26,35,28,.85));border-color:rgba(226,167,46,.45);box-shadow:0 0 12px rgba(226,167,46,.12) inset;transition:transform .1s,border-color .15s}
+.tu-lan-btn:active{transform:scale(.96);border-color:var(--tu-amber)}
+.tu-status-bar{border-color:rgba(74,222,128,.3)}
+
+/* اللوحات: أركان تكتيكية + عمق */
+.tu-panel{position:relative;box-shadow:0 8px 28px rgba(0,0,0,.45),inset 0 0 40px rgba(0,0,0,.35);animation:tuUp .5s ease-out both}
+.tu-armory-panel{animation-delay:.08s}
+.tu-panel::before{content:"";position:absolute;inset:4px;pointer-events:none;opacity:.55;background:
+  linear-gradient(var(--tu-amber),var(--tu-amber)) 0 0/10px 1px no-repeat,linear-gradient(var(--tu-amber),var(--tu-amber)) 0 0/1px 10px no-repeat,
+  linear-gradient(var(--tu-amber),var(--tu-amber)) 100% 0/10px 1px no-repeat,linear-gradient(var(--tu-amber),var(--tu-amber)) 100% 0/1px 10px no-repeat,
+  linear-gradient(var(--tu-amber),var(--tu-amber)) 0 100%/10px 1px no-repeat,linear-gradient(var(--tu-amber),var(--tu-amber)) 0 100%/1px 10px no-repeat,
+  linear-gradient(var(--tu-amber),var(--tu-amber)) 100% 100%/10px 1px no-repeat,linear-gradient(var(--tu-amber),var(--tu-amber)) 100% 100%/1px 10px no-repeat}
+@keyframes tuUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.tu-panel-head h2{letter-spacing:.4px;text-shadow:0 0 10px rgba(226,167,46,.25)}
+.tu-tag{box-shadow:0 0 8px var(--tu-amber-glow)}
+
+/* أوضاع اللعب والخرايط */
+.tu-mode-btn{position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(26,35,28,.9),rgba(34,46,36,.85))}
+.tu-mode-btn.active{background:linear-gradient(90deg,rgba(226,167,46,.22),rgba(34,46,36,.9) 70%)}
+.tu-mode-btn.active::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-50%;background:linear-gradient(105deg,transparent,rgba(255,235,170,.14),transparent);animation:tuSheen 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes tuSheen{0%,55%{left:-50%}100%{left:130%}}
+.tu-mode-badge{background:rgba(226,167,46,.12);letter-spacing:.3px}
+.tu-sub-label{color:var(--tu-amber);opacity:.8;letter-spacing:1.5px}
+
+/* كروت الأسلحة */
+.tu-weapon-card{background:linear-gradient(160deg,rgba(34,46,36,.9),rgba(16,22,18,.95));transition:transform .1s,border-color .15s,box-shadow .2s}
+.tu-weapon-card.selected{background:linear-gradient(160deg,rgba(226,167,46,.26),rgba(22,30,24,.95) 70%);box-shadow:0 0 16px rgba(226,167,46,.22),inset 0 0 14px rgba(226,167,46,.16)}
+.tu-weapon-card.selected::after{content:"";position:absolute;left:5px;top:5px;width:11px;height:11px;border-left:2px solid var(--tu-amber);border-top:2px solid var(--tu-amber);pointer-events:none}
+.tu-weapon-card::before{left:12px!important;top:46%!important;bottom:auto!important;font-size:26px!important;filter:drop-shadow(0 0 6px rgba(0,0,0,.6))}
+.tu-weapon-card.selected .tu-weapon-slot{box-shadow:0 0 8px var(--tu-amber-glow)}
+.tu-weapon-slot{letter-spacing:.3px}
+.tu-weapon-name{text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.tu-stat{height:5px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.1) 0 6px,transparent 6px 8px)}
+.tu-stat span{background:repeating-linear-gradient(90deg,var(--tu-olive) 0 6px,transparent 6px 8px)}
+.tu-weapon-card.selected .tu-stat span{background:repeating-linear-gradient(90deg,var(--tu-amber) 0 6px,transparent 6px 8px)}
+.tu-att-btn{background:linear-gradient(180deg,rgba(226,167,46,.22),rgba(226,167,46,.08));box-shadow:0 0 10px rgba(226,167,46,.15)}
+
+/* زرار ابدأ المهمة */
+.tu-start-btn{overflow:hidden;background:linear-gradient(135deg,#ffc83a,#c78410 60%,#a96d0c);box-shadow:0 0 22px rgba(226,167,46,.45),inset 0 1px 0 rgba(255,255,255,.35)}
+.tu-start-btn::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-40%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.4),transparent);animation:tuSheen 2.8s ease-in-out infinite;pointer-events:none}
+.tu-start-btn>span{text-shadow:0 1px 0 rgba(255,255,255,.3)}
+
+@media (prefers-reduced-motion:reduce){#main-menu .tu-bg-grid::after,.tu-mode-btn.active::after,.tu-start-btn::after,.tu-emblem{animation:none}}
