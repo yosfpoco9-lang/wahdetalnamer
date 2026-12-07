@@ -839,3 +839,11 @@ body.lowhp #vg{background:radial-gradient(ellipse at center,transparent 30%,rgba
 .tu-start-btn>span{text-shadow:0 1px 0 rgba(255,255,255,.3)}
 
 @media (prefers-reduced-motion:reduce){#main-menu .tu-bg-grid::after,.tu-mode-btn.active::after,.tu-start-btn::after,.tu-emblem{animation:none}}
+
+/* خريطة مصغرة فوق الشمال */
+#mm{top:calc(env(safe-area-inset-top,0px) + 8px)!important;bottom:auto!important;left:calc(env(safe-area-inset-left,0px) + 10px)!important}
+/* أزرار التحكم في العربية */
+#dp{position:fixed;left:calc(env(safe-area-inset-left,0px) + 16px);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);display:none;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,54px);gap:6px;direction:ltr;z-index:5}
+#dp .dpb{display:flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a5060cc,#1b2830cc);border:2px solid #ffffff55;color:#fff;font-size:22px;box-shadow:0 3px 10px rgba(0,0,0,.35);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dp .dpb.on{background:#2f8f4af2;border-color:#fff;transform:scale(.92)}
+#dpu{grid-area:1/2}#dpl{grid-area:2/1}#dpr{grid-area:2/3}#dpd{grid-area:3/2}
