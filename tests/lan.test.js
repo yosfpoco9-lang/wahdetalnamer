@@ -1,0 +1,26 @@
+const vm=require('vm'),fs=require('fs'),assert=require('assert');
+const src=fs.readFileSync((process.argv[2]||require('path').resolve(__dirname,'..'))+'/www/lan.js','utf8');
+const els={};const el=id=>els[id]||(els[id]={id,value:'',textContent:'',style:{},disabled:false,L:{},classList:{s:new Set(),add(c){this.s.add(c)},remove(c){this.s.delete(c)},toggle(c,f){f?this.s.add(c):this.s.delete(c)},contains(c){return this.s.has(c)}},addEventListener(n,f){this.L[n]=f},appendChild(){},set onclick(f){this.L.click=f}});
+const sent=[],ls={};
+const Lan={startHost:async()=>({}),setInfo(){},stopHost(){},send(o){sent.push(o)},kick(o){sent.push({kick:o.id})},addListener(n,f){ls[n]=f},startScan:async()=>{},stopScan(){},connect:async()=>{},disconnect(){}};
+const nt={on:false,msgs:[],drops:[],quit(f){nt.quitCalled=f;nt.on=false},onMsg(m,f){nt.msgs.push([m,f])},onDrop(i){nt.drops.push(i)},hostGo(){nt.go=1}};
+const ctx=vm.createContext({console,Math,JSON,Date,setInterval(){return 1},clearInterval(){},setTimeout,clearTimeout,localStorage:{getItem(){return null},setItem(){}},document:{readyState:'complete',getElementById:el,createElement:()=>el('x'+Math.random())},__LanMock:Lan,Promise});
+ctx.window=ctx;ctx.NT=nt;vm.runInContext(src,ctx);
+(async()=>{
+ el('lan-open').L.click();el('lan-name').value='Host';
+ await el('lan-create').L.click();await new Promise(r=>setTimeout(r,5));
+ const msg=(id,o)=>ls.msg({id,data:JSON.stringify(o)});
+ assert.strictEqual(el('lan-start').disabled,true,'start disabled alone');
+ msg(1,{t:'join',name:'أنت'});msg(2,{t:'join',name:'أنت'});
+ const pl=ctx.window.LanNet.players;
+ console.log([...pl.map(p=>p.name)].map(n=>[...n].map(c=>c.codePointAt(0).toString(16)).join(' ')));
+ assert.strictEqual(el('lan-start').disabled,false);
+ el('lan-start').L.click();assert.ok(nt.go,'hostGo');
+ msg(1,{t:'s',s:[1,0,0]});assert.deepStrictEqual(nt.msgs[0][1],1,'game msg routed with sender id');
+ ctx.window.LanNet.setBusy(true);sent.length=0;msg(3,{t:'join',name:'x'});
+ assert.ok(sent.some(s=>s.data&&JSON.parse(s.data).t==='busy')&&sent.some(s=>s.kick===3),'busy join refused');
+ nt.on=true;ls.drop({id:1});assert.deepStrictEqual(nt.drops,[1],'drop during match goes to NT');
+ assert.strictEqual(ctx.window.LanNet.players.length,2);
+ ctx.window.LanNet.sendAll({t:'x'});const dst=sent.filter(s=>s.id!==undefined&&JSON.parse(s.data).t==='x').map(s=>s.id);assert.deepStrictEqual(dst,[2]);
+ console.log('lan.js OK');
+})().catch(e=>{console.log('FAIL',e.message);process.exitCode=1});
