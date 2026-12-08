@@ -214,7 +214,7 @@ const tFl=new THREE.Sprite(new THREE.SpriteMaterial({map:glT,blending:THREE.Addi
 return{g,b,ms,wh,tur,tFl,obs:[0,1,2].map(()=>({x:0,z:0,hx:1.15,hz:1.15})),x:0,z:0,th:0,sp:0,hp:1,occ:0,dead:0,ft:0,sk:0,tc:0}}
 function updObs(v){const fx=-Math.sin(v.th),fz=-Math.cos(v.th);[1.7,0,-1.7].forEach((o,i)=>{v.obs[i].x=v.x+fx*o;v.obs[i].z=v.z+fz*o})}
 function spotFree(x,z,th){const fx=-Math.sin(th),fz=-Math.cos(th);for(const o of[-2.2,-1.1,0,1.1,2.2]){const px=x+fx*o,pz=z+fz*o;for(const b of OB)if(Math.abs(px-b.x)<b.hx+1.4&&Math.abs(pz-b.z)<b.hz+1.4)return false}return true}
-function placeTrucks(m){VEH.forEach(v=>{S.remove(v.g);freeTruck(v.g)});VEH.length=0;if(NT.on)return;const key=Object.keys(MPS).find(n=>MPS[n]===m),L=TRC[key]||[[0,0],[10,10]],av=[m.a,m.e,m.s];
+function placeTrucks(m){VEH.forEach(v=>{S.remove(v.g);freeTruck(v.g)});VEH.length=0;if(typeof NT!='undefined'&&NT.on)return;const key=Object.keys(MPS).find(n=>MPS[n]===m),L=TRC[key]||[[0,0],[10,10]],av=[m.a,m.e,m.s];
 for(let k=0;k<2;k++){const c=L[k]||[0,0];let sp=null;
 for(let r=0;r<=44&&!sp;r+=4)for(let q=0;q<(r?12:1)&&!sp;q++){const a=q*Math.PI/6+k,x=c[0]+Math.cos(a)*r,z=c[1]+Math.sin(a)*r,th=Math.atan2(x,z);
 if(Math.abs(x)>m.b-5||Math.abs(z)>m.b-5||av.some(p=>Math.hypot(x-p[0],z-p[1])<9))continue;if(spotFree(x,z,th))sp={x,z,th}}
