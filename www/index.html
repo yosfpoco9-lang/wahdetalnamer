@@ -39,6 +39,7 @@
       </div>
     </div>
     <button type="button" id="lan-open" class="tu-lan-btn">👥 مع الأصدقاء (واي فاي)</button>
+    <button type="button" id="cfg-open" class="tu-lan-btn">⚙️ الإعدادات</button>
     <div class="tu-status-bar">
       <span class="tu-status-dot"></span>
       <span class="tu-status-text">الاتصال مؤمّن • جاهز للانتشار</span>
@@ -144,6 +145,42 @@
   </main>
 </section>
 
+<!-- الإعدادات والإحصائيات -->
+<section id="cfg" class="tu-menu lan hidden" dir="rtl">
+  <div class="tu-bg-grid"></div>
+  <header class="lan-head">
+    <button type="button" id="cfg-back" class="lan-btn lan-ghost">رجوع</button>
+    <h2>الإعدادات والإحصائيات</h2>
+    <span class="lan-wifi">محفوظة على الجهاز</span>
+  </header>
+  <div class="cfg-body">
+    <div class="cfg-col">
+      <label>حساسية التصويب <b id="cfg-sens-v">×1.0</b></label>
+      <input id="cfg-sens" type="range" min="0.4" max="2.5" step="0.1" value="1">
+      <label>وضع اليد الشمال</label>
+      <button type="button" id="cfg-lh" class="lan-btn">مقفول</button>
+      <label>صعوبة البوتات <small>(مواجهة فرق · موجات · علم)</small></label>
+      <div id="cfg-diff" class="lan-row">
+        <button type="button" class="lan-btn" data-d="easy">سهل</button>
+        <button type="button" class="lan-btn" data-d="normal">عادي</button>
+        <button type="button" class="lan-btn" data-d="hard">صعب</button>
+      </div>
+      <label>جودة الرسوميات <small>(منخفض = بدون ضلال · تفاصيل المجسمات والأرضيات وتنعيم الحواف بتتغيّر عند فتح اللعبة من جديد)</small></label>
+      <div id="cfg-q" class="lan-row">
+        <button type="button" class="lan-btn" data-q="auto">تلقائي</button>
+        <button type="button" class="lan-btn" data-q="low">منخفض</button>
+        <button type="button" class="lan-btn" data-q="med">متوسط</button>
+        <button type="button" class="lan-btn" data-q="high">عالي</button>
+      </div>
+    </div>
+    <div class="cfg-col">
+      <label>إحصائياتك</label>
+      <div id="cfg-stats" class="cfg-stats"></div>
+      <button type="button" id="cfg-reset" class="lan-btn lan-ghost">مسح الإحصائيات</button>
+    </div>
+  </div>
+</section>
+
 <!-- ردهة اللعب مع الأصدقاء (واي فاي محلي) -->
 <section id="lan" class="tu-menu lan hidden" dir="rtl">
   <div class="tu-bg-grid"></div>
@@ -176,7 +213,7 @@
     </div>
     <div class="lan-row">
       <button type="button" id="lan-shuffle" class="lan-btn">إعادة التوزيع</button>
-      <button type="button" id="lan-start" class="lan-btn lan-main" disabled>ابدأ (قريبًا)</button>
+      <button type="button" id="lan-start" class="lan-btn lan-main" disabled>ابدأ المباراة</button>
       <button type="button" id="lan-leave" class="lan-btn lan-ghost">خروج</button>
     </div>
   </div>
@@ -218,10 +255,12 @@
 <div class="ov hide" id="over"><h1>انتهت المعركة</h1><p id="res"></p><button id="again">العب مرة أخرى</button></div>
 <script src="three.min.js"></script>
 <script src="menu.js"></script>
+<script src="settings.js"></script>
 <script src="lan.js"></script>
 <script src="models.js"></script>
 <script src="game.js"></script>
 <script src="desert.js"></script>
 <script src="att.js"></script>
+<script src="net.js"></script>
 </body>
 </html>

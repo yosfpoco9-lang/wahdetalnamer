@@ -4,6 +4,9 @@
 'use strict';
 const T = THREE, DS = T.DoubleSide, PI = Math.PI;
 const MD = window.MD = {};
+// تفاصيل المجسمات حسب الجودة (بتتطبق وقت بناء المجسم: غيّر الجودة وافتح اللعبة من جديد)
+const SF = (typeof CFG !== 'undefined' && CFG.qp) ? CFG.qp.sf : 1;
+const sg = (n, lo) => Math.max(lo || 6, Math.round(n * SF));
 
 /* ---------- أدوات عامة ---------- */
 const R = (() => { let a = 424242; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } })();
@@ -18,7 +21,7 @@ const em = c => EM[c] || (EM[c] = new T.MeshBasicMaterial({ color: c }));
 const glass = new T.MeshPhongMaterial({ color: 0x1d2b33, shininess: 120, specular: 0x99aabb });
 function add(g, geo, m, x, y, z, rx, ry, rz) { const o = new T.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0); g.add(o); return o }
 const box = (g, w, h, d, m, x, y, z, rx, ry, rz) => add(g, new T.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz);
-const cyl = (g, r1, r2, h, m, x, y, z, rx, ry, rz, seg) => add(g, new T.CylinderGeometry(r1, r2, h, seg || 12), m, x, y, z, rx, ry, rz);
+const cyl = (g, r1, r2, h, m, x, y, z, rx, ry, rz, seg) => add(g, new T.CylinderGeometry(r1, r2, h, sg(seg || 12)), m, x, y, z, rx, ry, rz);
 function lathe(fn, a, b, n, seg) { const p = []; for (let i = 0; i <= n; i++) { const y = a + (b - a) * i / n; p.push(new T.Vector2(Math.max(fn(y), .001), y)) } return new T.LatheGeometry(p, seg) }
 /* هيكل ذو وجهين (أجنحة/ذيول): A و B كل واحد 4 نقاط متقابلة */
 function hex(A, B, m) {
@@ -31,12 +34,12 @@ function hex(A, B, m) {
 const _up = new T.Vector3(0, 1, 0);
 function strut(g, a, b, r, m, seg) {
   const A = new T.Vector3(a[0], a[1], a[2]), B = new T.Vector3(b[0], b[1], b[2]), d = B.clone().sub(A), L = d.length();
-  const o = new T.Mesh(new T.CylinderGeometry(r, r, L, seg || 6), m); o.position.copy(A).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(_up, d.normalize()); g.add(o); return o;
+  const o = new T.Mesh(new T.CylinderGeometry(r, r, L, sg(seg || 6)), m); o.position.copy(A).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(_up, d.normalize()); g.add(o); return o;
 }
 function wheel(g, x, y, z, r, w, alongZ) {
   const rx = alongZ ? PI / 2 : 0, rz = alongZ ? 0 : PI / 2;
-  add(g, new T.CylinderGeometry(r, r, w, 14), pm(0x161616, 6), x, y, z, rx, 0, rz);
-  add(g, new T.CylinderGeometry(r * .58, r * .58, w + .04, 10), pm(0x9aa0a5, 70), x, y, z, rx, 0, rz);
+  add(g, new T.CylinderGeometry(r, r, w, sg(14)), pm(0x161616, 6), x, y, z, rx, 0, rz);
+  add(g, new T.CylinderGeometry(r * .58, r * .58, w + .04, sg(10)), pm(0x9aa0a5, 70), x, y, z, rx, 0, rz);
 }
 const noise = (x, n, W, H, a) => { for (let i = 0; i < n; i++) { x.fillStyle = 'rgba(' + (i % 2 ? '255,255,255' : '0,0,0') + ',' + R() * a + ')'; x.fillRect(R() * W, R() * H, 1 + R() * 3, 1 + R() * 3) } };
 
@@ -73,7 +76,7 @@ function airliner(o) {
   const fm = new T.MeshPhongMaterial({ map: fusTex(css(fc)), shininess: 75, specular: 0x888888 });
   const fus = lathe(y => { if (y < -5) { const t = (y + 13.5) / 8.5; return .38 + 1.82 * Math.pow(t, .8) } if (y < 8.5) return 2.2; const t = (y - 8.5) / 5.5; return 2.2 * Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.2))) }, -13.5, 14, 72, 28);
   add(g, fus, fm, 0, 3.4, 0, PI / 2);
-  add(g, new T.SphereGeometry(1, 14, 8), pm(0xf4f5f6, 60), 0, 2.15, .6, 0, 0, 0).scale.set(2.3, .8, 6);
+  add(g, new T.SphereGeometry(1, sg(14), sg(8, 4)), pm(0xf4f5f6, 60), 0, 2.15, .6, 0, 0, 0).scale.set(2.3, .8, 6);
   for (const s of [-1, 1]) {
     const X = x => s * x;
     // جناح مائل ومدبّب
@@ -81,7 +84,7 @@ function airliner(o) {
     // جناحية صغيرة (winglet)
     const wl = [[X(17), 3.1, -5.9], [X(17), 3.1, -7.4], [X(17.7), 4.8, -7.55], [X(17.7), 4.8, -6.8]];
     g.add(hex(wl, wl.map(p => [p[0] + s * .12, p[1], p[2]]), pm(fc, 60, 'd')));
-    add(g, new T.SphereGeometry(.14, 8, 6), em(s < 0 ? 0xff2a2a : 0x2aff5a), X(17.2), 3.3, -6.6);
+    add(g, new T.SphereGeometry(.14, sg(8), sg(6, 4)), em(s < 0 ? 0xff2a2a : 0x2aff5a), X(17.2), 3.3, -6.6);
     // ذيل أفقي
     g.add(hex([[X(1.0), 4.0, -9.8], [X(1.0), 4.0, -12.9], [X(5.9), 4.55, -13.7], [X(5.9), 4.55, -12.0]], [[X(1.0), 4.38, -9.8], [X(1.0), 4.38, -12.9], [X(5.9), 4.69, -13.7], [X(5.9), 4.69, -12.0]], wm));
     // المحرك
@@ -138,7 +141,7 @@ function fighter() {
   const gm = pm(0x6f757b, 45, 'd'), dk = pm(0x2b2f33, 40), mt = pm(0xaeb3b8, 80);
   const fus = lathe(y => { if (y < -4) { const t = (y + 7) / 3; return .62 + .36 * Math.sin(t * PI / 2) } if (y < 3) return .98; const t = (y - 3) / 5.5; return .98 * Math.pow(1 - Math.pow(t, 1.8), .55) }, -7, 8.5, 44, 18);
   add(f, fus, new T.MeshPhongMaterial({ map: camoT, shininess: 40, specular: 0x555555 }), 0, 1.9, 0, PI / 2).scale.set(1.12, 1, 1);
-  const can = add(f, new T.SphereGeometry(1, 16, 10), new T.MeshPhongMaterial({ color: 0x24394a, shininess: 140, specular: 0xbbddff }), 0, 2.62, 3.6); can.scale.set(.56, .62, 1.75);
+  const can = add(f, new T.SphereGeometry(1, sg(16), sg(10, 4)), new T.MeshPhongMaterial({ color: 0x24394a, shininess: 140, specular: 0xbbddff }), 0, 2.62, 3.6); can.scale.set(.56, .62, 1.75);
   box(f, .9, .12, 2.4, dk, 0, 2.28, 3.5);
   for (const s of [-1, 1]) {
     box(f, .85, .95, 2.8, gm, s * 1.12, 1.45, 1.3);
@@ -155,7 +158,7 @@ function fighter() {
     cyl(f, .09, .09, 2.4, pm(0xe8e8e8, 50), s * 5.95, 1.7, -3.2, PI / 2, 0, 0, 8);
     cyl(f, .001, .09, .38, pm(0xcfd3d6, 50), s * 5.95, 1.7, -1.8, PI / 2, 0, 0, 8);
     box(f, .02, .36, .3, dk, s * 5.95, 1.7, -4.3); box(f, .36, .02, .3, dk, s * 5.95, 1.7, -4.3);
-    add(f, new T.SphereGeometry(1, 10, 8), pm(0x8a9096, 40), s * 3.0, 1.2, -1.2).scale.set(.3, .3, 1.35);
+    add(f, new T.SphereGeometry(1, sg(10), sg(8, 4)), pm(0x8a9096, 40), s * 3.0, 1.2, -1.2).scale.set(.3, .3, 1.35);
     box(f, .08, .3, .8, dk, s * 3.0, 1.45, -1.2);
     wheel(f, s * 1.1, .32, -1.8, .32, .2); cyl(f, .06, .06, .9, mt, s * 1.1, .8, -1.8, 0, 0, 0, 6);
   }
@@ -232,7 +235,7 @@ function crane() {
   box(g, 4.2, 2.6, 4.2, Wm, 0, 21.9, -5.6); box(g, 4.3, .5, 4.3, S, 0, 23.4, -5.6);
   // الهيكل العلوي والكابلات
   for (const s of [-1, 1]) strut(g, [s * 9, 19.8, 0], [s * .5, 29.5, 3], .24, D);
-  box(g, 1.1, 1.1, 1.1, D, 0, 29.8, 3); add(g, new T.SphereGeometry(.22, 8, 6), em(0xff2a2a), 0, 30.6, 3);
+  box(g, 1.1, 1.1, 1.1, D, 0, 29.8, 3); add(g, new T.SphereGeometry(.22, sg(8), sg(6, 4)), em(0xff2a2a), 0, 30.6, 3);
   strut(g, [0, 29.5, 3], [0, 22, 24.2], .08, S); strut(g, [0, 29.5, 3], [0, 22, -9], .1, S);
   // العربة والسبريدر والحاوية
   box(g, 2.4, .7, 2.8, S, 0, 19.6, 12);
@@ -256,9 +259,9 @@ const tankT = cv(256, 128, (x, W, H) => {
 });
 MD.tank = function (r, h) {
   const g = new T.Group(), m = new T.MeshPhongMaterial({ map: tankT, shininess: 25, specular: 0x333333 }), mt = pm(0x7b8084, 40), rd = pm(0xb8281c, 30);
-  add(g, new T.CylinderGeometry(r, r, h, 24), m, 0, h / 2, 0);
-  add(g, new T.CylinderGeometry(r + .5, r + .6, .4, 24), lm(0x8d9091), 0, .2, 0);
-  add(g, new T.SphereGeometry(r * 1.005, 24, 8, 0, PI * 2, 0, PI / 2), m, 0, h, 0).scale.set(1, .22, 1);
+  add(g, new T.CylinderGeometry(r, r, h, sg(24)), m, 0, h / 2, 0);
+  add(g, new T.CylinderGeometry(r + .5, r + .6, .4, sg(24)), lm(0x8d9091), 0, .2, 0);
+  add(g, new T.SphereGeometry(r * 1.005, sg(24), sg(8, 4), 0, PI * 2, 0, PI / 2), m, 0, h, 0).scale.set(1, .22, 1);
   add(g, new T.TorusGeometry(r * .99, .07, 6, 28), mt, 0, h + .75, 0, PI / 2);
   add(g, new T.TorusGeometry(r * 1.02, .22, 6, 28), mt, 0, h * .52, 0, PI / 2);
   for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; box(g, .06, .75, .06, mt, Math.cos(a) * r * .99, h + .4, Math.sin(a) * r * .99) }
@@ -310,17 +313,17 @@ MD.ship = function () {
 MD.tower = function () {
   const g = new T.Group();
   const shaft = new T.MeshPhongMaterial({ map: cv(128, 256, (x, W, H) => { x.fillStyle = '#c4c7c6'; x.fillRect(0, 0, W, H); for (let j = 0; j < H; j += 24) { x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, j, W, 2) } for (let i = 0; i < W; i += 16) { x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(i, 0, 3, H) } noise(x, 1400, W, H, .08); const q = x.createLinearGradient(0, H * .75, 0, H); q.addColorStop(0, 'rgba(40,36,30,0)'); q.addColorStop(1, 'rgba(40,36,30,.35)'); x.fillStyle = q; x.fillRect(0, H * .75, W, H * .25) }), shininess: 10 });
-  add(g, new T.CylinderGeometry(2.4, 3, 24, 16), shaft, 0, 12, 0);
-  add(g, new T.CylinderGeometry(3.6, 3.6, .7, 16), lm(0x8d9091), 0, .35, 0);
-  add(g, new T.CylinderGeometry(5.6, 2.9, 2.2, 18), pm(0xb9bcbc, 20), 0, 25.1, 0);
+  add(g, new T.CylinderGeometry(2.4, 3, 24, sg(16)), shaft, 0, 12, 0);
+  add(g, new T.CylinderGeometry(3.6, 3.6, .7, sg(16)), lm(0x8d9091), 0, .35, 0);
+  add(g, new T.CylinderGeometry(5.6, 2.9, 2.2, sg(18)), pm(0xb9bcbc, 20), 0, 25.1, 0);
   const gl = new T.MeshPhongMaterial({ map: cv(512, 64, (x, W, H) => { const q = x.createLinearGradient(0, 0, 0, H); q.addColorStop(0, '#355a73'); q.addColorStop(.5, '#16242f'); q.addColorStop(1, '#0d161d'); x.fillStyle = q; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < W; i += 64) x.fillRect(i + 8, 0, 18, H); x.fillStyle = '#b9bcbc'; for (let i = 0; i < W; i += 32) x.fillRect(i, 0, 3, H) }), shininess: 130, specular: 0xaaccee });
-  add(g, new T.CylinderGeometry(5.6, 5.6, 3.2, 24, 1, true), gl, 0, 27.8, 0);
-  add(g, new T.CylinderGeometry(6.1, 6.1, .35, 24), pm(0x6c7072, 30), 0, 26.3, 0);
+  add(g, new T.CylinderGeometry(5.6, 5.6, 3.2, sg(24), 1, true), gl, 0, 27.8, 0);
+  add(g, new T.CylinderGeometry(6.1, 6.1, .35, sg(24)), pm(0x6c7072, 30), 0, 26.3, 0);
   add(g, new T.TorusGeometry(6.0, .06, 5, 28), pm(0x333638, 30), 0, 27.1, 0, PI / 2);
-  add(g, new T.CylinderGeometry(6.2, 5.8, .6, 24), pm(0x4a4f52, 30), 0, 29.7, 0);
-  add(g, new T.SphereGeometry(1.4, 12, 6, 0, PI * 2, 0, PI / 2), pm(0xdfe3e4, 50), 0, 30, 0);
+  add(g, new T.CylinderGeometry(6.2, 5.8, .6, sg(24)), pm(0x4a4f52, 30), 0, 29.7, 0);
+  add(g, new T.SphereGeometry(1.4, sg(12), sg(6, 4), 0, PI * 2, 0, PI / 2), pm(0xdfe3e4, 50), 0, 30, 0);
   cyl(g, .07, .1, 8, pm(0x8a8f94, 40), 1.2, 34, 0, 0, 0, 0, 6);
-  add(g, new T.SphereGeometry(.28, 8, 6), em(0xff2a2a), 1.2, 38.1, 0);
+  add(g, new T.SphereGeometry(.28, sg(8), sg(6, 4)), em(0xff2a2a), 1.2, 38.1, 0);
   box(g, 2.6, .15, .5, pm(0x6a7075, 40), -2, 31.2, 0, 0, 0, 0);
   return g;
 };
@@ -518,7 +521,7 @@ function treeGeos() {
     geo.computeVertexNormals(); return geo;
   };
   return TGE = {
-    trunk: new T.CylinderGeometry(.2, .34, 2.6, 6),
+    trunk: new T.CylinderGeometry(.2, .34, 2.6, sg(6)),
     b: [jig(new T.IcosahedronGeometry(1, 1), .38, 1), jig(new T.IcosahedronGeometry(1, 1), .38, 7)],
     c1: jig(new T.ConeGeometry(1.9, 3.4, 8), .22, 3), c2: jig(new T.ConeGeometry(1.5, 3.0, 8), .22, 5), c3: jig(new T.ConeGeometry(1.0, 2.6, 8), .2, 9)
   };

@@ -14,6 +14,7 @@
   let players = []; // [{id,name,team}]
   const rooms = new Map(); // ip:port -> {ip,port,n,c,m,seen}
   let pruneT = null, toastT = null;
+  let busy = false; // المباراة شغالة: ممنوع انضمام جديد
 
   // ---------- أدوات ----------
   function toast(msg) {
@@ -28,7 +29,7 @@
   }
   function getName() {
     let n = ($("lan-name").value || "").trim().slice(0, 14);
-    if (!n) n = "لاعب" + (100 + Math.floor(Math.random() * 900));
+    if (!n || n === "أنت") n = "لاعب" + (100 + Math.floor(Math.random() * 900)); // «أنت» محجوزة لاسم اللاعب نفسه في الجدول
     $("lan-name").value = n;
     try { localStorage.setItem("tu_name", n); } catch (e) {}
     return n;
@@ -38,6 +39,13 @@
 
   // ---------- توزيع الفرق (عند المضيف) ----------
   const count = (t) => players.filter((p) => p.team === t).length;
+  function uniqueName(n) {
+    n = String(n || "لاعب").trim().slice(0, 14) || "لاعب";
+    if (n === "أنت") n = "لاعب";
+    let u = n, i = 2;
+    while (players.some((p) => p.name === u)) u = n.slice(0, 12) + " " + i++;
+    return u;
+  }
   function pickTeam() {
     const a = count(0), b = count(1);
     return a < b ? 0 : b < a ? 1 : Math.random() < 0.5 ? 0 : 1;
@@ -86,6 +94,10 @@
     $("lan-title").textContent = role === "host" ? "غرفتك — في انتظار اللاعبين" : "داخل الغرفة";
     $("lan-total").textContent = players.length + " / " + MAX;
     $("lan-shuffle").style.display = role === "host" ? "" : "none";
+    const st = $("lan-start");
+    st.style.display = role === "host" ? "" : "none";
+    st.disabled = players.length < 2;
+    st.textContent = players.length < 2 ? "ابدأ (محتاج لاعب تاني)" : "ابدأ المباراة";
   }
   function renderRooms() {
     const box = $("lan-rooms");
@@ -158,6 +170,8 @@
     Lan.send({ data: JSON.stringify({ t: "join", name: me.name }) });
   }
   function leave(msg) {
+    if (window.NT && NT.on) NT.quit(true); // الخروج أثناء المباراة بسبب الشبكة: نرجع للقائمة
+    busy = false;
     if (Lan && role === "host") Lan.stopHost();
     else if (Lan && role === "client") Lan.disconnect();
     role = null;
@@ -177,18 +191,20 @@
     if (!m) return;
     if (role === "host" && m.t === "join") {
       if (players.some((p) => p.id === e.id)) return;
+      if (busy) { sendHost(e.id, { t: "busy" }); Lan.kick({ id: e.id }); return; }
       if (players.length >= MAX) { sendHost(e.id, { t: "full" }); Lan.kick({ id: e.id }); return; }
-      const name = String(m.name || "لاعب").trim().slice(0, 14) || "لاعب";
-      players.push({ id: e.id, name, team: pickTeam() });
+      players.push({ id: e.id, name: uniqueName(m.name), team: pickTeam() });
       pushLobby();
-    } else if (role === "client") {
-      if (m.t === "lobby") {
-        players = m.players || [];
-        me.id = m.you;
-        renderRoom();
-      } else if (m.t === "full") {
-        leave("الغرفة ممتلئة");
-      }
+    } else if (role === "client" && m.t === "lobby") {
+      players = m.players || [];
+      me.id = m.you;
+      renderRoom();
+    } else if (role === "client" && m.t === "full") {
+      leave("الغرفة ممتلئة");
+    } else if (role === "client" && m.t === "busy") {
+      leave("المباراة بدأت بالفعل");
+    } else if (role && window.NT) {
+      NT.onMsg(m, role === "host" ? e.id : -1); // رسائل المباراة
     }
   }
   function onDrop(e) {
@@ -196,6 +212,7 @@
     const i = players.findIndex((p) => p.id === e.id);
     if (i < 0) return;
     players.splice(i, 1);
+    if (busy) { if (window.NT) NT.onDrop(e.id); return; } // أثناء المباراة: ما نعيدش توزيع الفرق
     rebalance();
     pushLobby();
   }
@@ -209,6 +226,26 @@
   function onLink(e) {
     if (e.state === "closed" && role === "client") leave("انقطع الاتصال بالغرفة");
   }
+
+  // ---------- واجهة الشبكة لمنطق المباراة (net.js) ----------
+  window.LanNet = {
+    get isHost() { return role === "host"; },
+    get myId() { return me.id; },
+    get players() { return players; },
+    sendHost(obj) { if (Lan) Lan.send({ data: JSON.stringify(obj) }); },
+    sendTo(id, obj) { if (Lan && role === "host" && id !== 0) sendHost(id, obj); },
+    sendAll(obj, exceptId) {
+      if (!Lan || role !== "host") return;
+      const data = JSON.stringify(obj);
+      players.forEach((p) => { if (p.id !== 0 && p.id !== exceptId) Lan.send({ id: p.id, data }); });
+    },
+    // أثناء المباراة الغرفة بتظهر «ممتلئة» للي بيدور، وأي حد يحاول يدخل بيترفض
+    setBusy(v) {
+      busy = !!v;
+      if (role === "host" && Lan) Lan.setInfo({ info: JSON.stringify({ n: me.name, c: busy ? MAX : players.length, m: MAX }) });
+    },
+    leave() { leave(); },
+  };
 
   // ---------- ربط الواجهة ----------
   function init() {
@@ -230,6 +267,7 @@
     $("lan-scan-back").addEventListener("click", () => { stopFind(); show("lan-home"); });
     $("lan-leave").addEventListener("click", () => leave());
     $("lan-shuffle").addEventListener("click", () => { if (role === "host") { shuffleTeams(); pushLobby(); } });
+    $("lan-start").addEventListener("click", () => { if (role === "host" && players.length >= 2 && window.NT) NT.hostGo(); });
     Lan.addListener("msg", onMsg);
     Lan.addListener("drop", onDrop);
     Lan.addListener("host", onHost);

@@ -1,0 +1,106 @@
+// الإعدادات (حساسية اللمس، وضع اليد الشمال، صعوبة البوتات) + إحصائيات وتقدم اللاعب.
+// كله بيتحفظ في الجهاز (localStorage) وبيتحمّل قبل game.js. لو التخزين مش متاح اللعبة بتشتغل عادي بالقيم الافتراضية.
+const CFG = (function () {
+  const KEY = "tu_cfg_v1";
+  // hp = صحة البوت، dmg = ضرره، cd = زمن بين طلقاته، acc = احتمال الإصابة، spd = سرعته
+  const DIFF = {
+    easy:   { n: "سهل",  hp: 0.8, dmg: 0.6, cd: 1.5,  acc: 0.6, spd: 0.85 },
+    normal: { n: "عادي", hp: 1,   dmg: 1,   cd: 1,    acc: 1,   spd: 1 },
+    hard:   { n: "صعب",  hp: 1.35, dmg: 1.3, cd: 0.75, acc: 1.2, spd: 1.1 },
+  };
+  const QS = ["auto", "low", "med", "high"]; // جودة الرسوميات: تلقائي حسب الجهاز أو يدوي
+  // pr=نسبة البكسل · sh=الضلال (0 مقفول،1 عادي،2 ناعم) · ms=دقة خريطة الضلال · sr=نصف قطر الضلال بالمتر · aa=تنعيم الحواف
+  // an=anisotropy · bm=bump على الأرضيات · ds=عدد ذرات الغبار · hl=لمبات الحظيرة · sf=معامل تفاصيل المجسمات · ct/dt=حجم تكستشر الأرضية/البقع
+  const QP = {
+    low:  { pr: 1,   sh: 0, ms: 512,  sr: 40, aa: 0, an: 1, bm: 0, ds: 50,  hl: 2,  sf: 0.6,  ct: 256, dt: 512 },
+    med:  { pr: 1.5, sh: 1, ms: 1024, sr: 32, aa: 1, an: 2, bm: 1, ds: 100, hl: 4,  sf: 0.85, ct: 512, dt: 1024 },
+    high: { pr: 2,   sh: 2, ms: 2048, sr: 40, aa: 1, an: 4, bm: 1, ds: 140, hl: 99, sf: 1,    ct: 512, dt: 1024 },
+  };
+  function autoQ() {
+    if (typeof navigator === "undefined") return "high";
+    const ua = navigator.userAgent || "", sc = typeof screen !== "undefined" ? Math.min(screen.width, screen.height) : 9999;
+    const mob = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && sc < 900);
+    if (!mob) return "high";
+    const mem = navigator.deviceMemory || 4, cr = navigator.hardwareConcurrency || 4;
+    return mem <= 3 || cr <= 4 ? "low" : "med";
+  }
+  const c = { sens: 1, lh: 0, diff: "normal", q: "auto" };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || "{}");
+    if (typeof s.sens === "number" && s.sens >= 0.4 && s.sens <= 2.5) c.sens = s.sens;
+    if (s.lh) c.lh = 1;
+    if (DIFF[s.diff]) c.diff = s.diff;
+    if (QS.indexOf(s.q) >= 0) c.q = s.q;
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} };
+  const apply = () => document.body.classList.toggle("lh", !!c.lh);
+  apply();
+  return {
+    get sens() { return c.sens; },
+    get lh() { return c.lh; },
+    get df() { return DIFF[c.diff]; },
+    get diff() { return c.diff; },
+    get q() { return c.q; },
+    get qk() { return c.q === "auto" ? autoQ() : c.q; },
+    get qp() { return QP[this.qk] || QP.med; },
+    DIFF,
+    set(k, v) { c[k] = v; save(); apply(); },
+  };
+})();
+
+const Prog = (function () {
+  const KEY = "tu_stats_v1";
+  const Z = { games: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, xp: 0, bestKills: 0, bestWave: 0 };
+  let s = Object.assign({}, Z);
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || "{}");
+    for (const k in Z) if (typeof o[k] === "number" && isFinite(o[k]) && o[k] >= 0) s[k] = o[k];
+  } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  const level = () => Math.floor(Math.sqrt(s.xp / 100)) + 1;
+  return {
+    get s() { return s; },
+    level,
+    // نهاية جولة فرق/علم: A فريقي، B الخصم
+    match(A, B, k, d, xp) {
+      s.games++; s.kills += k; s.deaths += d; s.bestKills = Math.max(s.bestKills, k);
+      if (A > B) { s.wins++; xp += 50; } else if (A < B) { s.losses++; xp += 15; } else { s.draws++; xp += 25; }
+      s.xp += xp; save();
+    },
+    // نهاية وضع الموجات
+    waves(wave, k, xp) {
+      s.games++; s.kills += k; s.deaths++; s.bestWave = Math.max(s.bestWave, wave); s.bestKills = Math.max(s.bestKills, k);
+      s.xp += xp + wave * 20; save();
+    },
+    reset() { s = Object.assign({}, Z); save(); },
+  };
+})();
+
+(function () {
+  const $ = (i) => document.getElementById(i);
+  if (!$("cfg")) return;
+  function render() {
+    $("cfg-sens").value = CFG.sens;
+    $("cfg-sens-v").textContent = "×" + CFG.sens.toFixed(1);
+    $("cfg-lh").classList.toggle("on", !!CFG.lh);
+    $("cfg-lh").textContent = CFG.lh ? "شغّال: الحركة يمين والتصويب شمال" : "مقفول";
+    document.querySelectorAll("#cfg-diff [data-d]").forEach((b) => b.classList.toggle("on", b.dataset.d === CFG.diff));
+    document.querySelectorAll("#cfg-q [data-q]").forEach((b) => b.classList.toggle("on", b.dataset.q === CFG.q));
+    const s = Prog.s, kd = s.deaths ? (s.kills / s.deaths).toFixed(2) : s.kills.toFixed(0);
+    $("cfg-stats").innerHTML = [
+      ["المستوى", Prog.level()], ["نقاط الخبرة", s.xp], ["المعارك", s.games],
+      ["فوز / تعادل / خسارة", s.wins + " / " + s.draws + " / " + s.losses],
+      ["القتلى", s.kills], ["الموت", s.deaths], ["معدل القتل/الموت", kd],
+      ["أكثر قتلى في جولة", s.bestKills], ["أعلى موجة", s.bestWave],
+    ].map((r) => "<div><span>" + r[0] + "</span><b>" + r[1] + "</b></div>").join("");
+  }
+  $("cfg-open").addEventListener("click", () => { render(); $("cfg").classList.remove("hidden"); });
+  $("cfg-back").addEventListener("click", () => $("cfg").classList.add("hidden"));
+  $("cfg-sens").addEventListener("input", (e) => { CFG.set("sens", Math.round(+e.target.value * 10) / 10); render(); });
+  $("cfg-lh").addEventListener("click", () => { CFG.set("lh", CFG.lh ? 0 : 1); render(); });
+  document.querySelectorAll("#cfg-diff [data-d]").forEach((b) => b.addEventListener("click", () => { CFG.set("diff", b.dataset.d); render(); }));
+  document.querySelectorAll("#cfg-q [data-q]").forEach((b) => b.addEventListener("click", () => { CFG.set("q", b.dataset.q); if (window.applyQuality) window.applyQuality(); render(); }));
+  $("cfg-reset").addEventListener("click", () => {
+    if (confirm("مسح كل الإحصائيات والتقدم؟")) { Prog.reset(); render(); }
+  });
+})();

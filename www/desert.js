@@ -74,7 +74,7 @@
       if (Math.abs(zz) > HB + 6) continue;
       let lo = 1e9, hi = -1e9;
       for (const zs of [.1, st / 2, st - .1]) for (let xx = f.x - ext; xx <= f.x + ext; xx += 2) if (lfAt(f, xx, zz + zs) > minH) { if (xx < lo) lo = xx; if (xx > hi) hi = xx }
-      if (hi >= lo) out.push({ x: (lo + hi) / 2, z: zz + st / 2, hx: (hi - lo) / 2 + 2.2, hz: st / 2 + .15, t: 1 });
+      if (hi >= lo) out.push({ x: (lo + hi) / 2, z: zz + st / 2, hx: (hi - lo) / 2 + 1.2, hz: st / 2 + .15, t: 1 });
     }
     return out;
   }
@@ -178,7 +178,7 @@
     const tent = (x, z, col) => {
       const m = new T.Mesh(new T.ConeGeometry(3.4, 2.9, 4), mat(col));
       m.rotation.y = PI / 4; m.position.set(x, 1.45, z); m.castShadow = m.receiveShadow = true; G.add(m); OMd.push(m);
-      const b = { x, z, hx: 2.8, hz: 2.8 }; OBd.push(b); PRP.push(b);
+      const b = { x, z, hx: 2, hz: 2 }; OBd.push(b); PRP.push(b);
     };
     const tower = (x, z) => {
       [[-2, -2], [2, -2], [-2, 2], [2, 2]].forEach(p => { box(.6, 9, .6, x + p[0], z + p[1], wdM, { nc: 1 }); OBd.push({ x: x + p[0], z: z + p[1], hx: .7, hz: .7 }) });
@@ -210,14 +210,14 @@
     [[-46, 42, 0x3f7f4a], [46, -42, 0xb2432a]].forEach(q => { box(6, 2.6, 2.4, q[0], q[1], ctn(q[2])); box(6, 2.6, 2.4, q[0] + 7, q[1] - 7, ctn(0x7a7f86)) });
     [[-30, -40], [30, 40], [-56, 62], [56, -62]].forEach(q => box(5, 1.4, 1.2, q[0], q[1], cnM));
     // طيارة مقاتلة مهجورة (معلم)
-    { const g = MD.fighter(); g.position.set(104, 0, 50); g.traverse(o => { if (o.isMesh) { o.castShadow = true; OMd.push(o) } }); G.add(g); OBd.push({ x: 104, z: 50, hx: 7.2, hz: 1.3 }, { x: 103.5, z: 50, hx: 2.6, hz: 5.8 }) }
+    { const g = MD.fighter(); g.position.set(104, 0, 50); g.traverse(o => { if (o.isMesh) { o.castShadow = true; OMd.push(o) } }); G.add(g); OBd.push(...fjOB(104, 50)) }
 
     // الواحات: بركة + نخيل
     const palmIt = [];
     const palm = (px, pz) => {
       palmIt.push([new T.CylinderGeometry(.16, .3, 6, 6).translate(0, 3, 0), 0x7a5a38, px, 0, pz]);
       for (let i = 0; i < 7; i++) palmIt.push([new T.BoxGeometry(.5, .05, 3.6).translate(0, 0, 1.8).rotateX(.55).rotateY(i / 7 * 6.2832).translate(0, 6, 0), 0x4f7d34, px, 0, pz]);
-      OBd.push({ x: px, z: pz, hx: .7, hz: .7 });
+      OBd.push({ x: px, z: pz, hx: .45, hz: .45 });
     };
     POND.forEach(p => {
       const w = new T.Mesh(new T.CircleGeometry(p[2], 28), new T.MeshPhongMaterial({ color: 0x2f8aa0, transparent: true, opacity: .88, shininess: 120, specular: 0xbfe8f0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
@@ -235,8 +235,9 @@
       for (let k = 0, n = 3 + (rg() * 4 | 0); k < n; k++) {
         const x = cx + rr(-8, 8), z = cz + rr(-8, 8), s = rr(.9, 2.6);
         if (!okAt(x, z, s, 7)) continue;
-        rockIt.push([ico, rockCol[rg() * 4 | 0], x, s * .45, z, rg() * 3, rg() * 6, rg() * 3, s * rr(.9, 1.4), s * rr(.7, 1.1), s * rr(.9, 1.4)]);
-        OBd.push({ x, z, hx: s * .85, hz: s * .85, h: s });
+        const rc = rockCol[rg() * 4 | 0], ra = rg() * 3, rb = rg() * 6, rd = rg() * 3, sx = s * rr(.9, 1.4), sy = s * rr(.7, 1.1), sz = s * rr(.9, 1.4);
+        rockIt.push([ico, rc, x, s * .45, z, ra, rb, rd, sx, sy, sz]);
+        OBd.push({ x, z, hx: Math.max(sx, sz) * .9, hz: Math.max(sx, sz) * .9, h: s });
       }
     }
     const mgm = (items, solid) => { const m = new T.Mesh(mgv(items), new T.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; G.add(m); if (solid) OMd.push(m) };
