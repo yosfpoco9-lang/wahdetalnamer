@@ -48,6 +48,24 @@ const CFG = (function () {
   };
 })();
 
+// اسم اللاعب: نفس مفتاح اسم اللعب على الشبكة (tu_name) عشان الاثنين يبقوا واحد.
+const PName = (function () {
+  const KEY = "tu_name";
+  const clean = (v) => String(v || "").replace(/[<>&"'`]/g, "").replace(/\s+/g, " ").trim().slice(0, 14);
+  let n = "";
+  try { n = clean(localStorage.getItem(KEY)); } catch (e) {}
+  if (n === "أنت") n = "";
+  return {
+    get() { return n; },
+    set(v) {
+      v = clean(v);
+      n = v === "أنت" ? "" : v;
+      try { n ? localStorage.setItem(KEY, n) : localStorage.removeItem(KEY); } catch (e) {}
+      return n;
+    },
+  };
+})();
+
 const Prog = (function () {
   const KEY = "tu_stats_v1";
   const Z = { games: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, xp: 0, bestKills: 0, bestWave: 0 };
@@ -80,6 +98,7 @@ const Prog = (function () {
   const $ = (i) => document.getElementById(i);
   if (!$("cfg")) return;
   function render() {
+    if (document.activeElement !== $("cfg-name")) $("cfg-name").value = PName.get();
     $("cfg-sens").value = CFG.sens;
     $("cfg-sens-v").textContent = "×" + CFG.sens.toFixed(1);
     $("cfg-lh").classList.toggle("on", !!CFG.lh);
@@ -95,7 +114,9 @@ const Prog = (function () {
     ].map((r) => "<div><span>" + r[0] + "</span><b>" + r[1] + "</b></div>").join("");
   }
   $("cfg-open").addEventListener("click", () => { render(); $("cfg").classList.remove("hidden"); });
-  $("cfg-back").addEventListener("click", () => $("cfg").classList.add("hidden"));
+  $("cfg-back").addEventListener("click", () => { PName.set($("cfg-name").value); $("cfg").classList.add("hidden"); });
+  $("cfg-name").addEventListener("input", (e) => PName.set(e.target.value));
+  $("cfg-name").addEventListener("change", () => { $("cfg-name").value = PName.get(); });
   $("cfg-sens").addEventListener("input", (e) => { CFG.set("sens", Math.round(+e.target.value * 10) / 10); render(); });
   $("cfg-lh").addEventListener("click", () => { CFG.set("lh", CFG.lh ? 0 : 1); render(); });
   document.querySelectorAll("#cfg-diff [data-d]").forEach((b) => b.addEventListener("click", () => { CFG.set("diff", b.dataset.d); render(); }));

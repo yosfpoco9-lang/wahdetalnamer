@@ -869,6 +869,7 @@ body.drv #acts #bv{grid-area:1/1}
 .cfg-col{display:flex;flex-direction:column;gap:10px;width:min(340px,46vw)}
 .cfg-col label{font-size:14px;color:var(--tu-muted)}
 .cfg-col label b{color:var(--tu-amber);margin-inline-start:6px}
+.cfg-col #cfg-name{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--tu-border);background:var(--tu-card);color:var(--tu-text);font:700 17px Tajawal,sans-serif;text-align:center;user-select:text}
 .cfg-col input[type=range]{width:100%;accent-color:#e2a72e;height:28px}
 .cfg-col .lan-btn.on{background:linear-gradient(135deg,var(--tu-amber),#9c6b11);border:0;color:#1a1300}
 .cfg-stats{display:grid;gap:4px}
