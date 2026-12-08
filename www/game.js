@@ -372,7 +372,7 @@ function pushB(o,r,pl,b){if(pl&&(b.t||(b.h!==undefined&&b.h<=gy+jmpY+.2)||(b.y0!
 function push(o,r,pl){for(let t=0;t<2;t++){const ox=o.x,oz=o.z,l=SGC&&SGC.get(Math.floor(o.x/GS)*4096+Math.floor(o.z/GS));if(l)for(let i=0;i<l.length;i++)pushB(o,r,pl,l[i]);if(!t)for(let i=NS;i<OB.length;i++)pushB(o,r,pl,OB[i]);if(o.x===ox&&o.z===oz)break}
 o.x=Math.max(-MP.b,Math.min(MP.b,o.x));o.z=Math.max(-MP.b,Math.min(MP.b,o.z))}
 // weapons
-const W=[{n:'الرشاش',s:'رشاش',mag:30,dmg:1,rate:.09,rl:1.6,auto:1,fz:-.5},{n:'القناصة',s:'قناصة',mag:7,dmg:4,rate:1.1,rl:2.2,auto:0,fz:-.6},{n:'المسدس',s:'مسدس',mag:12,dmg:1.2,rate:.28,rl:1.1,auto:0,fz:-.2},{n:'الشوزن',s:'شوزن',mag:6,dmg:.7,pel:9,spr:.07,rate:.9,rl:2,auto:0,fz:-.5},{n:'الرشاش الخفيف',s:'خفيف',mag:40,dmg:.7,rate:.06,rl:1.5,auto:1,spr:.025,fz:-.5},{n:'القاذف الصاروخي',s:'صاروخ',mag:2,dmg:6,splash:7,rate:1.4,rl:3,auto:0,fz:-.6}];
+const W=[{n:'الرشاش',s:'رشاش',spd:1,mag:30,dmg:1,rate:.09,rl:1.6,auto:1,fz:-.5},{n:'القناصة',s:'قناصة',spd:.9,mag:7,dmg:4,rate:1.1,rl:2.2,auto:0,fz:-.6},{n:'المسدس',s:'مسدس',spd:1.1,mag:12,dmg:1.2,rate:.28,rl:1.1,auto:0,fz:-.2},{n:'الشوزن',s:'شوزن',spd:1.05,mag:6,dmg:.7,pel:9,spr:.07,rate:.9,rl:2,auto:0,fz:-.5},{n:'الرشاش الخفيف',s:'خفيف',spd:.85,mag:40,dmg:.7,rate:.06,rl:1.5,auto:1,spr:.025,fz:-.5},{n:'القاذف الصاروخي',s:'صاروخ',spd:.8,mag:2,dmg:6,splash:7,rate:1.4,rl:3,auto:0,fz:-.6}];
 const gun=new THREE.Group();C.add(gun);
 const GM=[],bx=(g,w,h,d,x,y,z,c)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);g.add(m);return m};
 const bp=(g,w,h,d,x,y,z,c,sh)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshPhongMaterial({color:c,shininess:sh||60,specular:0x444444}));m.position.set(x,y,z);g.add(m);return m};
@@ -490,6 +490,21 @@ let kcT=0,kcOn=false,kcYaw=0,kcP=0;let st='menu',hp,wave,kills,w,ammo,res,lastBy
 function camo(a,b,c){const z=128,cv=document.createElement('canvas');cv.width=cv.height=z;const x=cv.getContext('2d');x.fillStyle=a;x.fillRect(0,0,z,z);const cols=[b,c,a,b];for(let i=0;i<46;i++){x.fillStyle=cols[i%4];const px=Math.random()*z,py=Math.random()*z,rx=8+Math.random()*18,ry=5+Math.random()*12,rot=Math.random()*3.14;for(const ox of[-z,0,z])for(const oy of[-z,0,z]){x.beginPath();x.ellipse(px+ox,py+oy,rx,ry,rot,0,6.283);x.fill()}}for(let i=0;i<500;i++){x.fillStyle='rgba(0,0,0,'+Math.random()*.12+')';x.fillRect(Math.random()*z,Math.random()*z,1,1)}const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=2;return t}
 const ECAMO=[camo('#3f4631','#262b1e','#58583a'),camo('#6e6246','#4f4530','#85774f'),camo('#3e4246','#26292c','#585c60')],ALCAMO=camo('#35618f','#234367','#5b86b3');
 const MGC={},GG={};
+// وش الجندي: فتحة بالاكلافا بجلد وعيون وحواجب (3 درجات بشرة) — بيتشارك بين كل الشخصيات
+function faceTex(sk){return GG['fc'+sk]||(GG['fc'+sk]=(()=>{const z=256,cv=document.createElement('canvas');cv.width=cv.height=z;const x=cv.getContext('2d');
+const sc_=['#b08968','#8d6748','#d1a384'][sk],dk=['#8a6a4d','#6d4f35','#b0856a'][sk],ir=['#3b2a1c','#2f4a3a','#3a4a5a'][Math.random()*3|0];
+const gr=x.createLinearGradient(0,76,0,132);gr.addColorStop(0,dk);gr.addColorStop(.4,sc_);gr.addColorStop(1,dk);
+x.fillStyle=gr;x.beginPath();x.ellipse(128,104,68,27,0,0,6.283);x.fill();
+x.strokeStyle='rgba(10,11,12,.9)';x.lineWidth=8;x.stroke();
+for(const e of[-1,1]){const cx=128+e*30,cy=104;
+x.fillStyle='rgba(60,35,20,.35)';x.beginPath();x.ellipse(cx,cy+1,17,10,0,0,6.283);x.fill();
+x.fillStyle='#ece7de';x.beginPath();x.ellipse(cx,cy,12,6.2,0,0,6.283);x.fill();
+x.fillStyle=ir;x.beginPath();x.arc(cx,cy,5.2,0,6.283);x.fill();
+x.fillStyle='#050505';x.beginPath();x.arc(cx,cy,2.6,0,6.283);x.fill();
+x.fillStyle='#fff';x.beginPath();x.arc(cx-1.6,cy-1.9,1.2,0,6.283);x.fill();
+x.strokeStyle='#2a1c12';x.lineWidth=2.4;x.beginPath();x.ellipse(cx,cy,12.5,6.5,0,3.35,6.07);x.stroke();
+x.strokeStyle='#1d1612';x.lineWidth=5;x.lineCap='round';x.beginPath();x.moveTo(cx-e*13,89);x.lineTo(cx+e*17,83);x.stroke()}
+const t=new THREE.CanvasTexture(cv);t.anisotropy=2;return t})())}
 function mk(x,z,nm){const g=new THREE.Group(),o={g,nm:nm||NM[nmI++%NM.length],wp:WPN[Math.random()*WPN.length|0],hp:5*CFG.df.hp,cd:.8+Math.random()*1.2,parts:[],t:Math.random()*6,fl:0};g.rotation.order='YXZ';
 const add=(geo,c,y,hd,px,pz,mt)=>{const m=new THREE.Mesh(geo,mt||mat(c));m.position.set(px||0,y,pz||0);m.castShadow=true;m.userData.en=o;if(hd)m.userData.head=1;g.add(m);o.parts.push(m)};
 const uc=[0x23272b,0x2b2d27,0x2a2a2e,0x1e2428][Math.random()*4|0],B=(a,b,c)=>new THREE.BoxGeometry(a,b,c);
@@ -499,13 +514,14 @@ const vm_=()=>new THREE.MeshLambertMaterial({vertexColors:true});
 // دمج مجسمات صغيرة بألوان مختلفة في مجسم واحد (أخف على الموبايل) — بيتخزن ويتشارك بين الشخصيات
 const mg=(key,items)=>MGC[key]||(MGC[key]=(()=>{const P=[],N=[],C=[];for(const it of items){const ge=it[0].clone();ge.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(it[2]||0,it[3]||0,it[4]||0),new THREE.Quaternion().setFromEuler(new THREE.Euler(it[5]||0,it[6]||0,it[7]||0)),new THREE.Vector3(1,1,1)));const ng=ge.index?ge.toNonIndexed():ge,pa=ng.attributes.position.array,na=ng.attributes.normal.array,cl=new THREE.Color(it[1]);for(let i=0;i<pa.length;i++){P.push(pa[i]);N.push(na[i])}for(let i=0;i<pa.length/3;i++)C.push(cl.r,cl.g,cl.b)}const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(P,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));r.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return r})());
 const sc=(ge,x,y,z)=>{ge.scale(x,y,z);return ge};
+const HQ=QN().sf>=.85,SKT=[0xb08968,0x8d6748,0xd1a384],sk=Math.random()*3|0;
 // 0 الجذع (بيضاوي) · 1 الحزام · 2،3 الرجلين · 4،5 الدراعين · 6 الراس · 7 الخوذة · 8 جسم السلاح
-add(GG.torso||(GG.torso=sc(CY(.31,.27,.8,14),1,1,.62)),uc,1.25,0,0,0,cmat());
-add(GG.belt||(GG.belt=sc(CY(.3,.3,.14,14),1,1,.66)),0x2a2a2a,.84);
-add(GG.leg||(GG.leg=CY(.125,.095,.78,10)),0x30343a,.4,0,-.15,0,cmat());add(GG.leg,0x30343a,.4,0,.15,0,cmat());
-add(GG.arm||(GG.arm=CY(.09,.075,.7,8)),uc,1.2,0,-.4,0,cmat());add(GG.arm,uc,1.2,0,.4,0,cmat());
-add(mg('head',[[new THREE.SphereGeometry(.17,14,10),0x23262a,0,0,0],[CY(.075,.085,.14,8),0xb08968,0,-.2,0],[CY(.175,.175,.05,14),0x15171a,0,.05,0],[B(.05,.09,.05),0x23262a,-.17,-.02,0],[B(.05,.09,.05),0x23262a,.17,-.02,0]]),0,1.82,1,0,0,vm_());
-add(GG.helm||(GG.helm=(()=>{const ge=new THREE.SphereGeometry(.215,16,8,0,Math.PI*2,0,Math.PI/2);ge.scale(1,.95,1.12);return ge})()),hc,1.86,1,0,0,new THREE.MeshPhongMaterial({color:hc,shininess:45,specular:0x3a3a3a}));
+add(GG.torso||(GG.torso=sc(CY(.31,.27,.8,HQ?22:14),1,1,.62)),uc,1.25,0,0,0,cmat());
+add(GG.belt||(GG.belt=sc(CY(.3,.3,.14,HQ?22:14),1,1,.66)),0x2a2a2a,.84);
+add(GG.leg||(GG.leg=CY(.125,.095,.78,HQ?16:10)),0x30343a,.4,0,-.15,0,cmat());add(GG.leg,0x30343a,.4,0,.15,0,cmat());
+add(GG.arm||(GG.arm=CY(.09,.075,.7,HQ?14:8)),uc,1.2,0,-.4,0,cmat());add(GG.arm,uc,1.2,0,.4,0,cmat());
+add(mg('head'+sk+(HQ?'h':''),[[new THREE.SphereGeometry(.17,HQ?22:14,HQ?16:10),0x23262a,0,0,0],[CY(.075,.085,.14,HQ?12:8),SKT[sk],0,-.2,0],[CY(.175,.175,.05,14),0x15171a,0,.05,0],[B(.05,.09,.05),0x23262a,-.17,-.02,0],[B(.05,.09,.05),0x23262a,.17,-.02,0]]),0,1.82,1,0,0,vm_());
+add(GG.helm||(GG.helm=(()=>{const ge=new THREE.SphereGeometry(.215,HQ?28:16,HQ?12:8,0,Math.PI*2,0,Math.PI/2);ge.scale(1,.95,1.12);return ge})()),hc,1.86,1,0,0,new THREE.MeshPhongMaterial({color:hc,shininess:45,specular:0x3a3a3a}));
 add(mg('gun',[[B(.075,.11,.42),0x222222,0,0,-.1],[B(.065,.085,.26),0x2c2f2c,0,-.005,.24],[B(.055,.12,.22),0x3a3128,0,-.015,-.42],[B(.045,.18,.09),0x15171a,0,-.13,-.05,.15,0,0],[B(.04,.055,.12),0x101010,0,.085,-.1],[B(.03,.03,.1),0x101010,0,.06,.28]]),0,1.2,0,.3,.35,vp_());
 // 9 الصدرية · 10 الشنطة · 11 النضارة · 12،13 جيوب الفخذ · 14 شريط الفريق · 15 ماسورة السلاح · 16 قاعدة الخوذة
 add(mg('vest'+vi,[[B(.66,.46,.42),vc,0,0,0],[B(.44,.32,.06),0x2a3036,0,.03,.24],[B(.1,.14,.07),0x2f3529,-.15,-.12,.27],[B(.1,.14,.07),0x2f3529,0,-.12,.27],[B(.1,.14,.07),0x2f3529,.15,-.12,.27],[B(.1,.05,.46),0x111315,-.2,.25,0],[B(.1,.05,.46),0x111315,.2,.25,0]]),0,1.36,0,0,0,vm_());
@@ -516,12 +532,33 @@ add(B(.68,.07,.44),0xd23a2a,1.6);
 add(GG.brl||(GG.brl=(()=>{const ge=CY(.022,.026,.5,8);ge.rotateX(Math.PI/2);return ge})()),0x111111,1.24,0,.3,.78);
 add(GG.knob||(GG.knob=CY(.06,.07,.05,8)),0x15171a,2.08,1);
 const piv=(i,py)=>{const m=o.parts[i],p=new THREE.Group();p.position.set(m.position.x,py,m.position.z);m.position.set(0,m.position.y-py,0);g.add(p);p.add(m);return p};o.lL=piv(2,.79);o.lR=piv(3,.79);o.aL=piv(4,1.55);o.aR=piv(5,1.55);const xt=(P,ge,c,x,y,z)=>{const m=new THREE.Mesh(ge,mat(c));m.position.set(x,y,z);m.castShadow=true;m.userData.en=o;P.add(m);o.parts.push(m)};
-xt(o.aL,GG.glv||(GG.glv=sc(new THREE.SphereGeometry(.088,8,6),1,1.1,1)),0x15171a,0,-.72,0);xt(o.aR,GG.glv,0x15171a,0,-.72,0);
+xt(o.aL,GG.glv||(GG.glv=sc(new THREE.SphereGeometry(.088,HQ?12:8,HQ?8:6),1,1.1,1)),0x15171a,0,-.72,0);xt(o.aR,GG.glv,0x15171a,0,-.72,0);
 xt(o.lL,GG.boot||(GG.boot=B(.17,.15,.32)),0x14110f,0,-.73,.05);xt(o.lR,GG.boot,0x14110f,0,-.73,.05);xt(o.lL,GG.kp||(GG.kp=B(.2,.15,.12)),0x1d2024,0,-.4,.11);xt(o.lR,GG.kp,0x1d2024,0,-.4,.11);
 // 23،24 كتف · 25،26 ورك — بيداروا الفجوة بين الجذع والأطراف وبيتحركوا معاها
-{const sh=GG.sho||(GG.sho=sc(new THREE.SphereGeometry(.125,10,8),1,1,1)),hp_=GG.hip||(GG.hip=new THREE.SphereGeometry(.14,10,8));
+{const sh=GG.sho||(GG.sho=sc(new THREE.SphereGeometry(.125,HQ?14:10,HQ?10:8),1,1,1)),hp_=GG.hip||(GG.hip=new THREE.SphereGeometry(.14,HQ?14:10,HQ?10:8));
 xt(o.aL,sh,uc,0,0,0);xt(o.aR,sh,uc,0,0,0);xt(o.lL,hp_,0x30343a,0,0,0);xt(o.lR,hp_,0x30343a,0,0,0);
 [23,24,25,26].forEach(i=>{o.parts[i].material=cmat()})}
+// ===== تفاصيل إضافية للشخصيات (وش بملامح، خوذة، عتاد، حماية أكتاف وكوع، جزم) — للجودة المتوسطة والعالية فقط =====
+// كل القطع دي ديكور: raycast متعطل عشان ما تتقلش حساب التصويب، وبتتلون/تختفي مع باقي الأجزاء لما الجندي يتصاب أو يموت.
+if(HQ){
+const ex=(P,ge,mt,x,y,z,rx,ry,rz)=>{const m=new THREE.Mesh(ge,mt);m.position.set(x||0,y||0,z||0);if(rx||ry||rz)m.rotation.set(rx||0,ry||0,rz||0);m.raycast=()=>{};m.userData.en=o;P.add(m);o.parts.push(m)};
+const mgl=(k,f)=>MGC[k]||mg(k,f());
+const PI=Math.PI,Y=0x15171a;
+// الوش + النضارة اترفعت على الخوذة عشان العيون تبان
+ex(o.parts[6],GG.fcg||(GG.fcg=new THREE.SphereGeometry(.1745,24,14,PI/2-.75,1.5,.95,1.55)),new THREE.MeshLambertMaterial({map:faceTex(sk),transparent:true,alphaTest:.05}));
+{const gg=o.parts[11];gg.position.set(0,1.975,.215);gg.rotation.x=-.5}
+// الخوذة: حلقة الحافة + حامل النضارة الليلية + سكة فوق + سكك جانبية + رباط الدقن
+ex(o.parts[7],mgl('hx',()=>{const it=[[sc(new THREE.TorusGeometry(.215,.012,6,28).rotateX(PI/2),1,1,1.12),0x1b1d1a,0,.004,0],[B(.075,.06,.05),Y,0,.075,.23],[B(.035,.03,.012),0x0a0b0c,0,.075,.258],[B(.024,.014,.26),0x111315,0,.202,0],[B(.2,.02,.07),0x15171a,0,-.195,.085]];
+for(const s of[-1,1]){it.push([B(.012,.03,.14),0x111315,s*.214,.04,0],[B(.012,.1,.022),0x15171a,s*.168,-.05,.04],[B(.012,.1,.022),0x15171a,s*.13,-.14,.05,0,0,-s*.5])}return it}),vp_());
+// الصدرية: ياقة + راديو بهوائي + شعار
+ex(o.parts[9],mgl('vx',()=>[[CY(.095,.115,.08,16),0x2a2e28,0,.255,-.01],[B(.075,.13,.05),0x1a1d1c,-.26,.08,.235],[CY(.008,.008,.12,6),0x0c0c0c,-.26,.2,.235],[B(.13,.07,.012),0x4f5a3c,.14,.11,.277],[B(.13,.014,.014),0xcaa24a,.14,.085,.278]]),vm_());
+// الحزام والشنطة: إبزيم + جيوب خزن + مطرة + هوائي راديو
+ex(g,mgl('gx',()=>[[B(.07,.055,.014),0x8a8f94,0,.84,.2],[B(.085,.11,.05),0x2b3029,-.11,.8,.21],[B(.085,.11,.05),0x2b3029,.11,.8,.21],[B(.06,.02,.035),0x111111,-.11,.865,.21],[B(.06,.02,.035),0x111111,.11,.865,.21],[CY(.055,.055,.17,10),0x3a4030,.28,.82,-.14],[CY(.03,.03,.03,8),0x111111,.28,.925,-.14],[CY(.007,.004,.55,6),0x0c0c0c,.14,1.82,-.34,0,0,-.1]]),vm_());
+// الدراعين: كتافية + واقي كوع + كفة
+for(const s of[-1,1])ex(s<0?o.aL:o.aR,mgl(s<0?'axL':'axR',()=>[[sc(new THREE.SphereGeometry(.135,12,8,0,PI*2,0,PI/2).rotateZ(-s*PI/2),.55,1.05,1.15),0x1d2024,s*.07,.03,0],[CY(.1,.1,.07,12),0x1a1c1a,0,-.36,0],[CY(.082,.09,.06,10),Y,0,-.64,0]]),vm_());
+// الرجلين: كفة الجزمة + نعل + مقدمة مدورة (+ جراب مسدس على الفخذ اليمين)
+for(const s of[-1,1])ex(s<0?o.lL:o.lR,mgl(s<0?'lxL':'lxR',()=>{const it=[[CY(.1,.11,.07,10),0x1d1a16,0,-.66,0],[B(.185,.035,.345),0x0a0908,0,-.81,.055],[sc(new THREE.SphereGeometry(.088,10,8),1,.85,1),0x14110f,0,-.74,.2]];if(s>0)it.push([B(.055,.22,.1),0x1b1c1a,.14,-.26,.02],[B(.03,.07,.05),0x0d0e0f,.14,-.12,-.01,.3,0,0]);return it}),vm_());
+}
 o.mw=0;o.ph=Math.random()*6;o.ib=Math.random()*6;o.rk=0;o.hf=0;
 g.position.set(x,0,z);S.add(g);E.push(o)}
 function anim(o,dt,mv){o.mw+=((mv?1:0)-o.mw)*Math.min(1,dt*8);o.ph+=dt*7*o.mw;o.ib+=dt;o.rk=Math.max(0,o.rk-dt*7);o.hf=Math.max(0,o.hf-dt*6);
