@@ -159,6 +159,20 @@
       <input id="cfg-name" maxlength="14" placeholder="اكتب اسمك" autocomplete="off">
       <label>حساسية التصويب <b id="cfg-sens-v">×1.0</b></label>
       <input id="cfg-sens" type="range" min="0.4" max="2.5" step="0.1" value="1">
+      <label>حساسية التقريب (الناضور) <b id="cfg-zs-v">×1.0</b></label>
+      <input id="cfg-zs" type="range" min="0.4" max="2.5" step="0.1" value="1">
+      <label>مساعدة التصويب <small>(بتبطّأ الكاميرا لما العدو يبقى قريب من الكروسهير · القوية بتسحب شوية ناحيته وإنت بتضرب)</small></label>
+      <div id="cfg-aim" class="lan-row">
+        <button type="button" class="lan-btn" data-a="0">مقفولة</button>
+        <button type="button" class="lan-btn" data-a="1">خفيفة</button>
+        <button type="button" class="lan-btn" data-a="2">قوية</button>
+      </div>
+      <label>أماكن وحجم الأزرار</label>
+      <button type="button" id="cfg-layout" class="lan-btn">✋ تعديل شكل الأزرار</button>
+      <label>مستوى الصوت <b id="cfg-vol-v">80%</b></label>
+      <input id="cfg-vol" type="range" min="0" max="1" step="0.05" value="0.8">
+      <label>الموسيقى الهادية</label>
+      <button type="button" id="cfg-mus" class="lan-btn">شغّالة</button>
       <label>وضع اليد الشمال</label>
       <button type="button" id="cfg-lh" class="lan-btn">مقفول</button>
       <label>صعوبة البوتات <small>(مواجهة فرق · موجات · علم)</small></label>
@@ -261,8 +275,15 @@
 <script src="lan.js"></script>
 <script src="models.js"></script>
 <script src="game.js"></script>
+<script src="bots.js"></script>
+<script src="sfx.js"></script>
 <script src="desert.js"></script>
 <script src="att.js"></script>
 <script src="net.js"></script>
+<script src="streaks.js"></script>
+<script src="hitfx.js"></script>
+<script src="aim.js"></script>
+<script src="layout.js"></script>
+<script src="medals.js"></script>
 </body>
 </html>

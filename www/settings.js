@@ -24,11 +24,15 @@ const CFG = (function () {
     const mem = navigator.deviceMemory || 4, cr = navigator.hardwareConcurrency || 4;
     return mem <= 3 || cr <= 4 ? "low" : "med";
   }
-  const c = { sens: 1, lh: 0, diff: "normal", q: "auto" };
+  const c = { sens: 1, zs: 1, aim: 1, lh: 0, diff: "normal", q: "auto", vol: 0.8, mus: 1 };   // zs = حساسية التقريب · aim = مساعدة التصويب (0 مقفول، 1 خفيفة، 2 قوية)
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "{}");
     if (typeof s.sens === "number" && s.sens >= 0.4 && s.sens <= 2.5) c.sens = s.sens;
+    if (typeof s.zs === "number" && s.zs >= 0.4 && s.zs <= 2.5) c.zs = s.zs;
+    if (s.aim === 0 || s.aim === 1 || s.aim === 2) c.aim = s.aim;
     if (s.lh) c.lh = 1;
+    if (typeof s.vol === "number" && s.vol >= 0 && s.vol <= 1) c.vol = s.vol;
+    if (s.mus === 0) c.mus = 0;
     if (DIFF[s.diff]) c.diff = s.diff;
     if (QS.indexOf(s.q) >= 0) c.q = s.q;
   } catch (e) {}
@@ -37,7 +41,11 @@ const CFG = (function () {
   apply();
   return {
     get sens() { return c.sens; },
+    get zs() { return c.zs; },
+    get aim() { return c.aim; },
     get lh() { return c.lh; },
+    get vol() { return c.vol; },
+    get mus() { return c.mus; },
     get df() { return DIFF[c.diff]; },
     get diff() { return c.diff; },
     get q() { return c.q; },
@@ -90,6 +98,7 @@ const Prog = (function () {
       s.games++; s.kills += k; s.deaths++; s.bestWave = Math.max(s.bestWave, wave); s.bestKills = Math.max(s.bestKills, k);
       s.xp += xp + wave * 20; save();
     },
+    addXp(n) { if (n > 0 && isFinite(n)) { s.xp += n; save(); } },   // مكافآت الميداليات
     reset() { s = Object.assign({}, Z); save(); },
   };
 })();
@@ -101,6 +110,12 @@ const Prog = (function () {
     if (document.activeElement !== $("cfg-name")) $("cfg-name").value = PName.get();
     $("cfg-sens").value = CFG.sens;
     $("cfg-sens-v").textContent = "×" + CFG.sens.toFixed(1);
+    if ($("cfg-zs")) { $("cfg-zs").value = CFG.zs; $("cfg-zs-v").textContent = "×" + CFG.zs.toFixed(1) }
+    document.querySelectorAll("#cfg-aim [data-a]").forEach((b) => b.classList.toggle("on", +b.dataset.a === CFG.aim));
+    $("cfg-vol").value = CFG.vol;
+    $("cfg-vol-v").textContent = Math.round(CFG.vol * 100) + "%";
+    $("cfg-mus").classList.toggle("on", !!CFG.mus);
+    $("cfg-mus").textContent = CFG.mus ? "شغّالة" : "مقفولة";
     $("cfg-lh").classList.toggle("on", !!CFG.lh);
     $("cfg-lh").textContent = CFG.lh ? "شغّال: الحركة يمين والتصويب شمال" : "مقفول";
     document.querySelectorAll("#cfg-diff [data-d]").forEach((b) => b.classList.toggle("on", b.dataset.d === CFG.diff));
@@ -118,6 +133,10 @@ const Prog = (function () {
   $("cfg-name").addEventListener("input", (e) => PName.set(e.target.value));
   $("cfg-name").addEventListener("change", () => { $("cfg-name").value = PName.get(); });
   $("cfg-sens").addEventListener("input", (e) => { CFG.set("sens", Math.round(+e.target.value * 10) / 10); render(); });
+  if ($("cfg-zs")) $("cfg-zs").addEventListener("input", (e) => { CFG.set("zs", Math.round(+e.target.value * 10) / 10); render(); });
+  document.querySelectorAll("#cfg-aim [data-a]").forEach((b) => b.addEventListener("click", () => { CFG.set("aim", +b.dataset.a); render(); }));
+  $("cfg-vol").addEventListener("input", (e) => { CFG.set("vol", Math.round(+e.target.value * 20) / 20); if (window.SFX) SFX.setVol(); render(); });
+  $("cfg-mus").addEventListener("click", () => { CFG.set("mus", CFG.mus ? 0 : 1); if (window.SFX) SFX.setMusic(); render(); });
   $("cfg-lh").addEventListener("click", () => { CFG.set("lh", CFG.lh ? 0 : 1); render(); });
   document.querySelectorAll("#cfg-diff [data-d]").forEach((b) => b.addEventListener("click", () => { CFG.set("diff", b.dataset.d); render(); }));
   document.querySelectorAll("#cfg-q [data-q]").forEach((b) => b.addEventListener("click", () => { CFG.set("q", b.dataset.q); if (window.applyQuality) window.applyQuality(); render(); }));
