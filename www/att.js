@@ -317,6 +317,92 @@
   }
 
   // تطبيق الملحقات على إحصائيات اللعبة الحقيقية (بتتندهي وقت بدء المهمة)
+  // ================= الشكل المرئي للملحقات على السلاح =================
+  // مراسي لكل سلاح (إحداثيات مجسّم السلاح): mz فوهة | gr تحت السبطانة | mg مخزن | lz ليزر | sk أخمص | op قاعدة المنظار
+  const ANC = [
+    { mz: [0, 0, -.51], gr: [0, -.03, -.3], mg: [0, -.2, -.01], lz: [.04, 0, -.34], sk: [0, -.025, .41], op: null },
+    { mz: [0, 0, -.6], gr: [0, -.05, -.25], mg: [0, -.16, .04], lz: null, sk: [0, -.045, .41], op: null },
+    { mz: [0, .012, -.205], gr: null, mg: [0, -.15, .065], lz: [0, -.045, -.1], sk: null, op: [0, .045, .08] },
+    { mz: [0, .025, -.5], gr: [0, -.07, -.22], mg: null, lz: [0, -.07, -.2], sk: [0, -.02, .43], op: [0, .047, -.1] },
+    { mz: [0, 0, -.51], gr: [0, -.06, -.3], mg: [-.065, -.12, .02], lz: [.045, 0, -.34], sk: [0, -.03, .42], op: [0, .1, -.04] },
+    { mz: null, gr: [0, -.1, -.1], mg: null, lz: [0, -.07, -.05], sk: null, op: [0, .05, .05] }
+  ];
+  function visualize(i, m) {
+    try {
+      const T = THREE, g = GM[i], A = ANC[i];
+      if (!g) return 0;
+      if (g.userData.attG) { g.remove(g.userData.attG); g.userData.attG.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+      const G = new T.Group(); g.userData.attG = G; g.add(G);
+      const ph = (c, sh, em) => new T.MeshPhongMaterial({ color: c, shininess: sh || 60, specular: 0x444444, emissive: em || 0 });
+      const B = (w, h, d, x, y, z, c, rx, rz, em) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), ph(c, 50, em)); o.position.set(x, y, z); if (rx) o.rotation.x = rx; if (rz) o.rotation.z = rz; G.add(o); return o; };
+      const Z = (r1, r2, l, x, y, z, c, em) => { const o = new T.Mesh(new T.CylinderGeometry(r1, r2, l, 14), ph(c, 70, em)); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); G.add(o); return o; };
+      const X = (r, l, x, y, z, c) => { const o = new T.Mesh(new T.CylinderGeometry(r, r, l, 16), ph(c, 40)); o.rotation.z = Math.PI / 2; o.position.set(x, y, z); G.add(o); return o; };
+      const s = m || {}, K = 0x141618, DK = 0x0c0d0e;
+      let ext = 0;
+      // السبطانة
+      if (A.mz) {
+        const [mx, my, mz] = A.mz, b = s.barrel || s.choke;
+        if (b === "long") { Z(.011, .011, .1, mx, my, mz - .05, 0x101112); ext += .1; }
+        else if (b === "heavy") { Z(.02, .02, .2, mx, my, mz + .09, 0x1c1e20); }
+        const o = mz - ext;
+        const mzl = s.muzzle || s.choke;
+        if (mzl === "sup") { Z(.017, .017, .14, mx, my, o - .06, K); ext += .12; }
+        else if (mzl === "fh") { Z(.018, .015, .06, mx, my, o - .02, 0x1a1c1e); for (let k = 0; k < 3; k++) B(.044, .005, .008, mx, my, o - .035 + k * .013, DK); ext += .05; }
+        else if (mzl === "comp") { Z(.021, .021, .07, mx, my, o - .025, 0x202326); B(.044, .02, .012, mx, my + .004, o - .03, DK); B(.044, .02, .012, mx, my + .004, o - .05, DK); ext += .06; }
+        else if (mzl === "brake") { Z(.021, .021, .055, mx, my, o - .02, 0x2a2d30); B(.05, .006, .04, mx, my, o - .02, DK); B(.006, .05, .04, mx, my, o - .02, DK); ext += .05; }
+        else if (mzl === "boost") { Z(.012, .03, .08, mx, my, o - .035, 0x8a3a1a, 0x2a0c00); ext += .07; }
+        else if (mzl === "ct") { Z(.016, .016, .04, mx, my, o - .02, 0x1a1c1e); ext += .03; }
+        else if (mzl === "cm") { Z(.02, .02, .045, mx, my, o - .02, 0x1a1c1e); ext += .04; }
+        else if (mzl === "co") { Z(.026, .026, .05, mx, my, o - .02, 0x1a1c1e); ext += .045; }
+      }
+      // المقبض الأمامي
+      if (A.gr && s.grip) {
+        const [gx, gy, gz] = A.gr;
+        if (s.grip === "vert") B(.026, .09, .032, gx, gy - .045, gz, 0x1c1e20);
+        else if (s.grip === "ang") B(.03, .06, .05, gx, gy - .03, gz - .02, 0x1c1e20, .7);
+        else if (s.grip === "stub") B(.03, .035, .045, gx, gy - .018, gz, 0x1c1e20);
+        else if (s.grip === "ergo") B(.032, .05, .06, gx, gy - .025, gz + .02, 0x2a2d30, -.3);
+        else if (s.grip === "bipod") { B(.008, .11, .008, gx + .035, gy - .05, gz - .03, 0x2a2d30, .35, -.35); B(.008, .11, .008, gx - .035, gy - .05, gz - .03, 0x2a2d30, .35, .35); B(.04, .012, .012, gx, gy - .01, gz - .03, 0x2a2d30); }
+      }
+      // المخزن / الحزام / الأنبوب
+      const mg = s.mag || s.belt;
+      if (A.mg && mg) {
+        const [mx, my, mz] = A.mg;
+        if (mg === "ext" || mg === "b100") B(.044, .09, .056, mx, my - .1, mz, 0x1a1c1e);
+        else if (mg === "fast") { B(.05, .02, .06, mx, my - .1, mz, 0xd9aa3a); }
+        else if (mg === "drum") X(.06, .06, mx, my - .08, mz, 0x2a2d30);
+        else if (mg === "fastb") B(.1, .016, .16, mx, my - .07, mz, 0xd9aa3a);
+      }
+      if (i === 3 && s.tube) { const L = { t1: .06, t2: .12, tq: .2, ts: .03 }[s.tube] || .06; Z(.017, .017, L, 0, -.028, -.49 - L / 2 - .002, 0x2a2d30); ext = Math.max(ext, 0); }
+      // الليزر
+      if (A.lz && s.laser) {
+        const [lx, ly, lz] = A.lz, col = { red: 0xff2020, green: 0x20ff50, tac: 0xffffff, full: 0xff40ff }[s.laser] || 0xff2020;
+        B(.02, .022, .06, lx, ly, lz, 0x15171a); B(.008, .008, .012, lx, ly, lz - .036, col, 0, 0, col);
+        if (s.laser === "tac") B(.02, .02, .012, lx, ly + .018, lz - .01, 0xdddddd, 0, 0, 0x888888);
+        if (s.laser === "full") B(.022, .022, .04, lx, ly + .02, lz - .01, 0x2a2d30);
+      }
+      // الأخمص
+      if (A.sk && s.stock) {
+        const [kx, ky, kz] = A.sk;
+        if (s.stock === "heavy") B(.062, .13, .09, kx, ky, kz + .04, 0x1c1e20);
+        else if (s.stock === "cheek") B(.05, .03, .14, kx, ky + .075, kz - .08, 0x2a2d30);
+        else if (s.stock === "light") B(.04, .03, .12, kx, ky - .03, kz - .05, 0x2a2d30);
+      }
+      // المنظار (الأسلحة اللي مفيهاش منظار ثابت)
+      if (A.op && s.optic) {
+        const [ox, oy, oz] = A.op, o = s.optic;
+        if (o === "rd" || o === "cq") { B(.03, .012, .05, ox, oy + .006, oz, K); B(.006, .036, .04, ox + .016, oy + .028, oz, K); B(.006, .036, .04, ox - .016, oy + .028, oz, K); B(.026, .03, .003, ox, oy + .03, oz - .02, 0x88b8c8); B(.004, .004, .002, ox, oy + .03, oz - .022, 0xff2a2a, 0, 0, 0xff2a2a); }
+        else if (o === "holo") { B(.04, .012, .07, ox, oy + .006, oz, K); B(.007, .05, .06, ox + .024, oy + .034, oz, K); B(.007, .05, .06, ox - .024, oy + .034, oz, K); B(.05, .008, .06, ox, oy + .06, oz, K); B(.04, .04, .003, ox, oy + .034, oz - .03, 0x88b8c8); }
+        else {
+          const n = +(String(o).replace(/\D/g, "")) || 2, L = .1 + Math.min(n, 12) * .012, R = .018 + Math.min(n, 12) * .0018;
+          Z(R, R, L, ox, oy + .045, oz, 0x1c1f1a); Z(R * 1.5, R, .03, ox, oy + .045, oz - L / 2 - .008, 0x0d0e0d);
+          B(.02, .03, .02, ox, oy + .02, oz - L * .3, K); B(.02, .03, .02, ox, oy + .02, oz + L * .3, K);
+        }
+      }
+      return ext;
+    } catch (e) { console.warn("att visual", e); return 0; }
+  }
+
   window.applyAtt = function () {
     snap();
     for (let i = 0; i < KEYS.length; i++) {
@@ -340,6 +426,7 @@
         delete SS[i];
       }
       ZR[i] = m.rd ? 1 : 0;
+      { const e = visualize(i, sel[KEYS[i]] || {}); if (W0[i].fz !== undefined) X.fz = W0[i].fz - e; }
     }
   };
 

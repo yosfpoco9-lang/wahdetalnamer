@@ -164,7 +164,7 @@
       if (mt && mt.userData && mt.userData.ct) mt = MD.ctA(mt.userData.ct, w > d);
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), mt);
       m.position.set(x, (o.y || 0) + h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); OMd.push(m);
-      if (!o.nc) { const b = { x, z, hx: w / 2 + .4, hz: d / 2 + .4, h: (o.y || 0) + h }; OBd.push(b); if (b.hx >= .6 && b.hz >= .6) PRP.push(b) }
+      if (!o.nc) { const b = { x, z, hx: w / 2 + .1, hz: d / 2 + .1, h: (o.y || 0) + h }; OBd.push(b); if (b.hx >= .6 && b.hz >= .6) PRP.push(b) }
       return m;
     };
     const roofM = mat(0xa89270), sbM = mat(0xb39a6a), wdM = mat(0x6e5a3e);
@@ -172,7 +172,7 @@
       const mx = wallMat(Math.max(1, Math.round(d / 4.5))), mz = wallMat(Math.max(1, Math.round(w / 4.5)));
       const m = new T.Mesh(new T.BoxGeometry(w, h, d), [mx, mx, roofM, roofM, mz, mz]);
       m.position.set(x, h / 2, z); m.castShadow = m.receiveShadow = true; G.add(m); OMd.push(m);
-      const b = { x, z, hx: w / 2 + .4, hz: d / 2 + .4, h }; OBd.push(b); PRP.push(b);
+      const b = { x, z, hx: w / 2 + .1, hz: d / 2 + .1, h }; OBd.push(b); PRP.push(b);
       box(w + .5, .45, d + .5, x, z, roofM, { y: h, nc: 1 });
     };
     const tent = (x, z, col) => {
@@ -236,7 +236,7 @@
         const x = cx + rr(-8, 8), z = cz + rr(-8, 8), s = rr(.9, 2.6);
         if (!okAt(x, z, s, 7)) continue;
         rockIt.push([ico, rockCol[rg() * 4 | 0], x, s * .45, z, rg() * 3, rg() * 6, rg() * 3, s * rr(.9, 1.4), s * rr(.7, 1.1), s * rr(.9, 1.4)]);
-        OBd.push({ x, z, hx: s * .95 + .3, hz: s * .95 + .3, h: s });
+        OBd.push({ x, z, hx: s * .85, hz: s * .85, h: s });
       }
     }
     const mgm = (items, solid) => { const m = new T.Mesh(mgv(items), new T.MeshLambertMaterial({ vertexColors: true })); m.castShadow = true; G.add(m); if (solid) OMd.push(m) };
