@@ -1,2 +1,2 @@
-// رابط ريلاي الأونلاين (بعد نشره على Cloudflare). مثال: "wss://wahdat-relay.اسمك.workers.dev"
-window.ONLINE_URL = "";
+// رابط ريلاي الأونلاين (Cloudflare Worker)
+window.ONLINE_URL = "wss://wahdat-relay.yosfpoco9.workers.dev";
