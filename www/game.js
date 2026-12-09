@@ -281,8 +281,8 @@ for(const v of VEH){if(v.ft>0){v.ft-=dt;if(v.ft<=0)v.tFl.visible=false}
 if(v.dead||v.hp<.6){v.sk-=dt;if(v.sk<=0){v.sk=v.dead?.22:.4;smokeAt(v.x-Math.sin(v.th)*1.6,1.9,v.z-Math.cos(v.th)*1.6);if(v.dead)spark(new THREE.Vector3(v.x,1.6,v.z),0xff8a2a,2,2)}}}
 if(vm&&vm.mode=='gun'){vm.v.tur.rotation.y=yaw-vm.v.th;vm.v.tur.rotation.x=pitch}
 vNear=null;
-if(!vm&&!dead&&st=='play'&&!(CT&&CF[1].c==='me')){let bd=1e9;for(const v of VEH){if(v.dead||v.occ)continue;const dx=pos.x-v.x,dz=pos.z-v.z,c=Math.cos(v.th),s=Math.sin(v.th),lx=dx*c-dz*s,lz=dx*s+dz*c;let mode=null;
-if(lz>2.2&&lz<5.4&&Math.abs(lx)<2.5)mode='gun';else if(Math.abs(lx)<3.1&&lz>-4.4&&lz<=2.2)mode='drive';
+if(!vm&&!dead&&st=='play'){let bd=1e9;for(const v of VEH){if(v.dead||v.occ)continue;const dx=pos.x-v.x,dz=pos.z-v.z,c=Math.cos(v.th),s=Math.sin(v.th),lx=dx*c-dz*s,lz=dx*s+dz*c;let mode=null;
+if(lz>2.2&&lz<5.4&&Math.abs(lx)<2.5)mode='gun';else if(!(CT&&CF[1].c==='me')&&Math.abs(lx)<3.1&&lz>-4.4&&lz<=2.2)mode='drive';
 if(mode){const d=Math.hypot(lx,lz);if(d<bd){bd=d;vNear={v,mode}}}}}
 const on=(!!vm||!!vNear)&&!dead,tx=vm?'نزول':'ركوب';if(BV.classList.contains('on')!=on)BV.classList.toggle('on',on);if(BV.textContent!=tx)BV.textContent=tx}
 const VK=[0,1].map(()=>{const d=document.createElement('div');d.className='fmk';d.style.color='#ffd24a';document.body.appendChild(d);return d});
@@ -604,7 +604,7 @@ for(let p=0;p<(X.pel||1);p++){const h=trace(tg,w,(Math.random()-.5)*2*sp0,(Math.
 if(h){const o0=h.object.userData.en;if(!X.splash)spark(h.point,o0?0xb02418:0xcfc8b8,o0?5:6,o0?3:2.2);if(!o0&&!X.splash)decal(h);tracer(gun.localToWorld(new THREE.Vector3(0,0,X.fz)),h.point);const o=h.object.userData.en;if(X.splash){const pp=h.point.clone(),dl=C.position.distanceTo(pp)/BAL[w].v*1000;setTimeout(()=>{if(st=='play')boom(pp,X)},dl)}else if(o){dmgE(o,X.dmg*(h.object.userData.head?(X.hs||2.5):1),0,h.object.userData.head);hit=true;if(h.object.userData.head)hd=1}}}
 if(hit){hitT=.15;$('hm').style.opacity=1;window.SFX&&SFX.hit(hd);window.MED&&MED.hit()}
 if(ammo[w]<=0)reload()}
-function hurt(d,s){if(vm){if(s)vehDmg(vm.v,1/VBUL);return}if(iv>0)return;if(window.KS)d=KS.absorb(d);if(s)lastBy=s;hp-=d;hT=0;window.SFX&&SFX.hurt();shk=Math.min(1,shk+d/20+.3);dArc(s);$('dm').style.opacity=.45;setTimeout(()=>$('dm').style.opacity=0,200);try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
+function hurt(d,s){if(vm){if(s)vehDmg(vm.v,1/VBUL);return}if(iv>0)return;if(window.KS)d=KS.absorb(d);if(s)lastBy=s;hp-=d;hT=0;window.SFX&&SFX.hurt();dArc(s);$('dm').style.opacity=.45;setTimeout(()=>$('dm').style.opacity=0,200);try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}}
 // input
 let mv=null,lk=null,jx=0,jy=0;const keys={};
 const dpEl=$('dp'),dpS={u:0,d:0,l:0,r:0};let dpShown=false;
