@@ -6,7 +6,8 @@ const weaponNames = {
   lmg: "الرشاش الخفيف",
   rpg: "القاذف الصاروخي",
   tesla: "مدفع تسلا",
-  grav: "قاذف الجاذبية"
+  grav: "قاذف الجاذبية",
+  revolver: "ريفولفر ماغنوم .357"
 };
 
 let selectedMode = "tdm";

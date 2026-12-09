@@ -2,9 +2,9 @@
 // الاختيارات بتتخزن في الجهاز، وبتتطبق على إحصائيات السلاح وقت بدء المهمة (applyAtt بتتندهي من start() في game.js)
 (function () {
   const LS = "tu_att_v1";
-  const KEYS = ["rifle", "sniper", "pistol", "shotgun", "lmg", "rpg", "tesla", "grav"];
-  const NAMES = { rifle: "الرشاش", sniper: "القناصة", pistol: "المسدس", shotgun: "الشوزن", lmg: "الرشاش الخفيف", rpg: "القاذف الصاروخي", tesla: "مدفع تسلا", grav: "قاذف الجاذبية" };
-  const ICONS = { rifle: "🔫", sniper: "🎯", pistol: "🔫", shotgun: "💥", lmg: "⛓️", rpg: "🚀", tesla: "⚡", grav: "🌀" };
+  const KEYS = ["rifle", "sniper", "pistol", "shotgun", "lmg", "rpg", "tesla", "grav", "revolver"];
+  const NAMES = { rifle: "الرشاش", sniper: "القناصة", pistol: "المسدس", shotgun: "الشوزن", lmg: "الرشاش الخفيف", rpg: "القاذف الصاروخي", tesla: "مدفع تسلا", grav: "قاذف الجاذبية", revolver: "ريفولفر .357" };
+  const ICONS = { rifle: "🔫", sniper: "🎯", pistol: "🔫", shotgun: "💥", lmg: "⛓️", rpg: "🚀", tesla: "⚡", grav: "🌀", revolver: "🔫" };
 
   // نسخة احتياطية من القيم الأصلية (لو game.js ما اتحملش لأي سبب) — الأصل بيتقرا من W نفسها وقت التشغيل
   const BASE_FALLBACK = [
@@ -15,9 +15,10 @@
     { dmg: .7, rate: .06, rl: 1.5, mag: 40, auto: 1, spr: .025 },
     { dmg: 6, splash: 7, rate: 1.4, rl: 3, mag: 2 },
     { dmg: 1.8, rate: .5, rl: 2.2, mag: 8, spr: .004, chain: 3 },
-    { dmg: 4, splash: 5, rate: 1.6, rl: 2.8, mag: 3 }
+    { dmg: 4, splash: 5, rate: 1.6, rl: 2.8, mag: 3 },
+    { dmg: 3.4, hs: 4, rate: .55, rl: 2.6, mag: 6, spr: .004 }
   ];
-  const BAL_FALLBACK = [{ v: 380, z: 45 }, { v: 600, z: 100 }, { v: 240, z: 20 }, { v: 200, z: 15 }, { v: 340, z: 45 }, { v: 90, z: 0 }, { v: 900, z: 0 }, { v: 110, z: 0 }];
+  const BAL_FALLBACK = [{ v: 380, z: 45 }, { v: 600, z: 100 }, { v: 240, z: 20 }, { v: 200, z: 15 }, { v: 340, z: 45 }, { v: 90, z: 0 }, { v: 900, z: 0 }, { v: 110, z: 0 }, { v: 320, z: 30 }];
   const ZF_FALLBACK = { 0: 28.7, 1: 11, 5: 42 };
   const SS_FALLBACK = { 0: .0018, 1: .0011, 5: .0027 };
 
@@ -145,6 +146,25 @@
         ["🥷", "قنّاص صامت", { optic: "x6", muzzle: "sup", barrel: "light", bolt: "smooth", ammo: "hv" }],
         ["☠️", "رؤوس فقط", { optic: "x10", barrel: "long", bolt: "match", ammo: "head", stock: "cheek" }],
         ["⚡", "قنّاص سريع", { optic: "x4", bolt: "fastbolt", mag: "ext", grip: "ergo", barrel: "short" }]
+      ]
+    },
+    revolver: {
+      slots: [
+        slot("optic", "🔭", "المنظار", [sight("rd", 55, 1), sight("holo", 48, 1), sight("x2", 38)]),
+        slot("muzzle", "🔇", "الفوهة", pick("muzzle", ["fh", "comp"])),
+        slot("barrel", "📏", "السبطانة", pick("barrel", ["long", "short", "heavy", "rifled"])),
+        slot("trigger", "🔘", "الزناد", [
+          ["lightt", "🪶", "زناد خفيف", "ضغط أسرع للزناد.", { r: .85 }],
+          ["matcht", "🏅", "زناد مضبوط", "أدق وأقوى لكن أبطأ.", { p: .8, r: 1.1, d: 1.05 }]
+        ]),
+        slot("mag", "📦", "التعبئة", pick("mag", ["fast", "compact"])),
+        slot("ammo", "🔸", "الذخيرة", pick("ammo", ["ap", "hp", "hv", "head"])),
+        slot("laser", "🔴", "الليزر", pick("laser", ["red", "green"])),
+        slot("grip", "🧤", "القبضة", pick("grip", ["ergo", "stub"]))
+      ],
+      presets: [
+        ["☠️", "رأس واحدة", { optic: "rd", barrel: "rifled", trigger: "matcht", ammo: "head" }],
+        ["⚡", "سريع", { trigger: "lightt", mag: "fast", barrel: "short", grip: "ergo" }]
       ]
     },
     pistol: {
@@ -375,7 +395,8 @@
     { mz: [0, 0, -.51], gr: [0, -.06, -.3], mg: [-.065, -.12, .02], lz: [.045, 0, -.34], sk: [0, -.03, .42], op: [0, .1, -.04] },
     { mz: null, gr: [0, -.1, -.1], mg: null, lz: [0, -.07, -.05], sk: null, op: [0, .05, .05] },
     { mz: null, gr: null, mg: null, lz: null, sk: [0, -.025, .41], op: null },
-    { mz: null, gr: null, mg: null, lz: null, sk: [0, -.025, .41], op: null }
+    { mz: null, gr: null, mg: null, lz: null, sk: [0, -.025, .41], op: null },
+    { mz: [0, .02, -.42], gr: null, mg: null, lz: [0, -.045, -.12], sk: null, op: [0, .05, -.02] }
   ];
   function visualize(i, m) {
     try {
@@ -463,7 +484,7 @@
       X.dmg = m.dmg; X.rate = m.rate; X.rl = m.rl; X.mag = m.mag; X.spr = m.spr;
       X.kk = m.kk; X.spd = m.spd; X.fl = m.fl;
       if (m.pel > 1 || W0[i].pel) X.pel = m.pel;
-      if (m.hs) X.hs = 2.5 + m.hs;
+      if (m.hs) X.hs = (W0[i].hs || 2.5) + m.hs;
       if (W0[i].splash) X.splash = m.splash;
       if (W0[i].chain) X.chain = m.chain;
       if (m.auto) X.auto = 1; else delete X.auto;
