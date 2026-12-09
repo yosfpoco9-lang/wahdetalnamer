@@ -14,7 +14,8 @@ const NT = (function () {
   const WIN_SCORE = 30;      // أول فريق يوصل لعدد القتلات ده يفوز
   const MATCH_TIME = 600;    // ثواني
 
-  const A = { on: false, id: -1, team: 0, isHost: false, players: [], sc: [0, 0], lastId: -1, lastW: "" };
+  const A = { on: false, id: -1, team: 0, isHost: false, players: [], sc: [0, 0], cap: [0, 0], lastId: -1, lastW: "" };
+  const FL = [0, 1].map(() => ({ c: -1, home: true, x: 0, z: 0, rt: 0 })); // (المضيف) حالة العلمين: علم الفريق 0 وعلم الفريق 1
   const RP = new Map();      // id -> مجسّم اللاعب الآخر
   const latest = new Map();  // (عند المضيف) آخر حالة لكل لاعب
   let pend = [];             // (عند المضيف) أحداث (طلقات/انفجارات) جاية في الدفعة الجاية
@@ -37,20 +38,22 @@ const NT = (function () {
     const me = pl(A.id);
     A.team = me ? me.team : 0;
     A.sc = [0, 0];
+    A.cap = [0, 0];
     A.lastId = -1;
     over = false; sendT = 0; pend = []; latest.clear(); RP.clear();
-    selectedMode = "tdm";
+    selectedMode = cfg.mode === "ctf" ? "ctf" : "tdm";
     selectedMap = cfg.map || "airport";
     if (selectedWeapons.length < 2) { selectedWeapons.length = 0; selectedWeapons.push("rifle", "sniper"); if (typeof refreshWeaponUI === "function") refreshWeaponUI(); }
     WIN = WIN_SCORE;
     const lan = $("lan"); if (lan) lan.classList.add("hidden");
     if (LN().setBusy) LN().setBusy(true);
     start();
+    if (CT && A.isHost) initFlags();
   }
   // المضيف بيضغط «ابدأ» (أو لما الجولة تخلص: جولة جديدة بنفس اللاعبين)
   function hostGo() {
     if (!LN() || !LN().isHost) return;
-    const cfg = { t: "go", f: 0, map: selectedMap, players: LN().players.map((p) => ({ id: p.id, name: p.name, team: p.team })) };
+    const cfg = { t: "go", f: 0, map: selectedMap, mode: selectedMode === "ctf" ? "ctf" : "tdm", players: LN().players.map((p) => ({ id: p.id, name: p.name, team: p.team })) };
     LN().sendAll(cfg);
     startLocal(cfg);
   }
@@ -103,6 +106,79 @@ const NT = (function () {
     if (o.fl > 0) { o.fl -= dt; if (o.fl <= 0) o.parts.forEach((p) => p.material.emissive.setHex(0)); }
   }
 
+  // ---------- وضع العلم ----------
+  // المضيف هو المرجع: بيكتشف الالتقاط والإسقاط والإرجاع والاستيلاء وبيبلّغ الكل برسالة «fe».
+  // كل لاعب بيحوّل رقم الفريق لـ«علمنا/علمهم» (CF[0] علمنا، CF[1] علم العدو) زي ما اللعبة المحلية متعودة.
+  const base = (t) => { const b = t ? MP.e : MP.a; return { x: b[0], z: b[1] }; };
+  const near = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r;
+  function initFlags() {
+    FL.forEach((f, t) => { const b = base(t); f.c = -1; f.home = true; f.x = b.x; f.z = b.z; f.rt = 0; });
+  }
+  function fpos(id) {
+    if (id === 0) return dead ? null : { x: pos.x, z: pos.z };
+    const s = latest.get(id);
+    return s ? { x: s[1], z: s[2] } : null;
+  }
+  function feOut(o) {
+    const m = Object.assign({ t: "fe", f: 0, cp: A.cap.slice() }, o);
+    LN().sendAll(m);
+    applyFe(m);
+  }
+  function flagPick(ft, id) { const f = FL[ft]; f.c = id; f.home = false; feOut({ ev: "pick", ft, by: id, x: f.x, z: f.z }); }
+  function flagDrop(ft, x, z) { const f = FL[ft]; f.c = -1; f.home = false; f.x = x; f.z = z; f.rt = 15; feOut({ ev: "drop", ft, x, z }); }
+  function flagReturn(ft) { const f = FL[ft], b = base(ft); f.c = -1; f.home = true; f.x = b.x; f.z = b.z; feOut({ ev: "ret", ft, x: b.x, z: b.z }); }
+  function flagCap(team, id) {
+    const ft = 1 - team, f = FL[ft], b = base(ft);
+    A.cap[team]++;
+    f.c = -1; f.home = true; f.x = b.x; f.z = b.z;
+    feOut({ ev: "cap", ft, team, by: id, x: b.x, z: b.z });
+  }
+  function flagDropFor(id) { FL.forEach((f, ft) => { if (f.c === id) flagDrop(ft, f.x, f.z); }); }
+  function flagTick(dt) {
+    for (const ft of [0, 1]) {
+      const f = FL[ft];
+      if (f.c >= 0) { const p = fpos(f.c); if (p) { f.x = p.x; f.z = p.z; } else flagDrop(ft, f.x, f.z); }
+      else if (!f.home) { f.rt -= dt; if (f.rt <= 0) flagReturn(ft); }
+    }
+    for (const q of A.players) {
+      const p = fpos(q.id);
+      if (!p) continue;
+      const own = FL[q.team], enemy = FL[1 - q.team];
+      if (!own.home && own.c < 0 && near(p, own, 2.2)) flagReturn(q.team);       // رجّع علمك الواقع
+      if (enemy.c < 0 && near(p, enemy, 2.2)) flagPick(1 - q.team, q.id);       // خد علم العدو
+      if (enemy.c === q.id && own.home && near(p, base(q.team), 2.6)) flagCap(q.team, q.id);   // استولى
+    }
+  }
+  function carrier(id, x, z) {
+    if (id === A.id) return "me";
+    const o = RP.get(id);
+    if (o) return o;
+    const p = pl(id);
+    return p ? spawnProxy(p, x, z) : { nm: "؟", g: { add() {} } };
+  }
+  function setCap(cp) { if (!cp) return; A.cap = cp.slice(); cA = A.cap[A.team]; cB = A.cap[1 - A.team]; }
+  // (عند الكل) تطبيق حدث العلم
+  function applyFe(m) {
+    if (!A.on || !CT) return;
+    const f = CF[rel(m.ft)];
+    if (m.ev === "pick") { if (f.c === null) ctfPick(f, carrier(m.by, m.x, m.z)); }
+    else if (m.ev === "drop") { if (f.c !== null || f.atHome) ctfDrop(f, { x: m.x, z: m.z }); }
+    else if (m.ev === "ret") { if (f.c !== null || !f.atHome) ctfReturn(f); }
+    else if (m.ev === "cap") ctfCap(rel(m.team), carrier(m.by, m.x, m.z));
+    setCap(m.cp);
+  }
+  // (لاعب جديد) مزامنة حالة العلمين الحالية
+  function applyFs(m) {
+    if (!A.on || !CT) return;
+    m.fl.forEach((s, ft) => {
+      const f = CF[rel(ft)];
+      if (s.c >= 0) { if (f.c === null) ctfPick(f, carrier(s.c, s.x, s.z)); }
+      else if (s.h) { if (f.c !== null || !f.atHome) ctfReturn(f, 1); }
+      else if (f.c !== null || f.atHome) ctfDrop(f, { x: s.x, z: s.z });
+    });
+    setCap(m.cp);
+  }
+
   // ---------- الإصابة ----------
   // بتتنادى من dmgE() لما اللاعب يصيب مجسّم لاعب حقيقي
   function hit(o, d, hs, wp) {
@@ -129,6 +205,7 @@ const NT = (function () {
     const v = pl(m.v);
     if (!v) return;
     const b = m.b >= 0 && m.b !== m.v ? pl(m.b) : null;
+    if (CT) flagDropFor(m.v);
     A.sc[b ? b.team : 1 - v.team]++;
     latest.delete(m.v);
     const out = { t: "kd", f: 0, v: m.v, b: b ? b.id : -1, w: m.w, sc: A.sc.slice(), mt };
@@ -156,12 +233,12 @@ const NT = (function () {
   function finish() {
     if (over) return;
     over = true;
-    const m = { t: "end", f: 0, sc: A.sc.slice() };
+    const m = { t: "end", f: 0, sc: A.sc.slice(), cp: A.cap.slice() };
     LN().sendAll(m);
     applyEnd(m);
   }
   function applyEnd(m) {
-    setScore(m.sc); mt = 0;
+    setScore(m.sc); setCap(m.cp); mt = 0;
     if (st === "play" || st === "pause") endRound();
   }
   // الجولة خلصت وعدّ الـ10 ثواني انتهى: المضيف بيبدأ جولة جديدة والباقي بيستنى رسالة «go»
@@ -195,6 +272,7 @@ const NT = (function () {
 
   // ---------- الحلقة (من tdmUpdate) ----------
   function tick(dt) {
+    if (A.isHost && CT) flagTick(dt);
     sendT -= dt;
     const due = sendT <= 0;
     if (due) {
@@ -210,11 +288,11 @@ const NT = (function () {
         const all = [...latest.values()];
         for (const p of A.players) {
           if (p.id === 0) continue;
-          LN().sendTo(p.id, { t: "S", f: 0, a: all.filter((s) => s[0] !== p.id), e: pend.filter((e) => e.f !== p.id), sc: A.sc, mt });
+          LN().sendTo(p.id, { t: "S", f: 0, a: all.filter((s) => s[0] !== p.id), e: pend.filter((e) => e.f !== p.id), sc: A.sc, cp: A.cap, mt });
         }
         pend.filter((e) => e.f !== 0).forEach(onEvent);   // أحداث العملاء اللي لازم تظهر عند المضيف
         pend = [];
-        if (!over && (A.sc[0] >= WIN_SCORE || A.sc[1] >= WIN_SCORE || mt <= 0)) finish();
+        if (!over && ((CT ? (A.cap[0] >= CW || A.cap[1] >= CW) : (A.sc[0] >= WIN_SCORE || A.sc[1] >= WIN_SCORE)) || mt <= 0)) finish();
       }
     }
     for (const o of RP.values()) updProxy(o, dt);
@@ -231,6 +309,7 @@ const NT = (function () {
         for (const s of m.a) onState(s[0], s[1], s[2], s[3], s[4], s[5], s[6]);
         for (const e of m.e || []) onEvent(e);
         if (m.sc) setScore(m.sc);
+        if (CT && m.cp) setCap(m.cp);
         if (typeof m.mt === "number" && Math.abs(mt - m.mt) > 1) mt = m.mt;
         break;
       case "tr": case "bm": if (A.isHost) pend.push(m); break;
@@ -240,6 +319,9 @@ const NT = (function () {
         break;
       case "k": if (A.isHost) { m.v = m.f; scoreK(m); } break;
       case "kd": applyKd(m); break;
+      case "pj": addPlayer(m.p); break;
+      case "fe": applyFe(m); break;
+      case "fs": applyFs(m); break;
       case "end": applyEnd(m); break;
       case "left": dropProxy(m.v, false); { const i = A.players.findIndex((p) => p.id === m.v); if (i >= 0) { feed(A.players[i].name + " غادر"); A.players.splice(i, 1); } } break;
     }
@@ -247,12 +329,27 @@ const NT = (function () {
   // (من lan.js عند المضيف) لاعب فصل
   function onDrop(id) {
     if (!A.on) return;
+    if (CT) flagDropFor(id);
     latest.delete(id);
     dropProxy(id, false);
     const i = A.players.findIndex((p) => p.id === id);
     if (i >= 0) { feed(A.players[i].name + " غادر"); A.players.splice(i, 1); }
     LN().sendAll({ t: "left", f: 0, v: id });
-    if (A.players.length < 2) finish();
+    if (A.players.length < 2 && !LN().online) finish();   // في الأونلاين المباراة بتكمّل حتى لو لاعب واحد
+  }
+  // (المضيف فقط، أونلاين) لاعب دخل والمباراة شغالة: نبعتله «go» وبقية اللاعبين بيضيفوه
+  function lateJoin(p) {
+    if (!A.on || !A.isHost || pl(p.id)) return;
+    const q = { id: p.id, name: p.name, team: p.team };
+    LN().sendAll({ t: "pj", f: 0, p: q }, p.id);
+    addPlayer(q);
+    LN().sendTo(p.id, { t: "go", f: 0, map: selectedMap, mode: CT ? "ctf" : "tdm", players: LN().players.map((x) => ({ id: x.id, name: x.name, team: x.team })) });
+    if (CT) LN().sendTo(p.id, { t: "fs", f: 0, fl: FL.map((f) => ({ c: f.c, h: f.home, x: f.x, z: f.z })), cp: A.cap });
+  }
+  function addPlayer(q) {
+    if (pl(q.id)) return;
+    A.players.push({ id: q.id, name: q.name, team: q.team });
+    if (q.id !== A.id) { stat(q.name, rel(q.team)); feed(q.name + " انضم"); }
   }
 
   // ---------- الخروج ----------
@@ -272,6 +369,7 @@ const NT = (function () {
 
   return {
     get on() { return A.on; },
-    init, spawnMe, tick, hit, died, rematch, hostGo, onMsg, onDrop, quit,
+    get team() { return A.team; },
+    init, spawnMe, tick, hit, died, rematch, hostGo, lateJoin, onMsg, onDrop, quit,
   };
 })();

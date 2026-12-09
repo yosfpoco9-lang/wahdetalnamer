@@ -7,7 +7,11 @@
 
   const Cap = window.Capacitor;
   const native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
-  const Lan = window.__LanMock || (native ? (Cap.registerPlugin ? Cap.registerPlugin("Lan") : Cap.Plugins && Cap.Plugins.Lan) : null);
+  const LanBase = window.__LanMock || (native ? (Cap.registerPlugin ? Cap.registerPlugin("Lan") : Cap.Plugins && Cap.Plugins.Lan) : null);
+  const Online = window.OnlineNet || null; // ناقل الإنترنت (online.js)
+  let Lan = LanBase;   // الناقل الحالي: واي فاي محلي أو أونلاين
+  let mode = "lan";    // 'lan' | 'online'
+  let code = "";       // كود الغرفة (أونلاين)
 
   let role = null; // 'host' | 'client' | null
   let me = { id: 0, name: "" };
@@ -25,7 +29,7 @@
     toastT = setTimeout(() => t.classList.remove("on"), 2600);
   }
   function show(screen) {
-    ["lan-home", "lan-scan", "lan-room"].forEach((id) => $(id).classList.toggle("hide", id !== screen));
+    ["lan-home", "lan-srv", "lan-scan", "lan-room"].forEach((id) => $(id).classList.toggle("hide", id !== screen));
   }
   function getName() {
     let n = ($("lan-name").value || "").trim().slice(0, 14);
@@ -91,7 +95,7 @@
       });
       $(t ? "lan-cb" : "lan-ca").textContent = count(t);
     });
-    $("lan-title").textContent = role === "host" ? "غرفتك — في انتظار اللاعبين" : "داخل الغرفة";
+    $("lan-title").textContent = (role === "host" ? "غرفتك — في انتظار اللاعبين" : "داخل الغرفة") + (mode === "online" && code ? " — الكود: " + code : "");
     $("lan-total").textContent = players.length + " / " + MAX;
     $("lan-shuffle").style.display = role === "host" ? "" : "none";
     const st = $("lan-start");
@@ -126,9 +130,10 @@
     me = { id: 0, name: getName() };
     players = [{ id: 0, name: me.name, team: pickTeam() }];
     try {
-      await Lan.startHost({ info: JSON.stringify({ n: me.name, c: 1, m: MAX }) });
+      const r = await Lan.startHost({ info: JSON.stringify({ n: me.name, c: 1, m: MAX }) });
+      code = (r && r.code) || "";
     } catch (e) {
-      toast("تعذّر إنشاء الغرفة، تأكد من اتصال الواي فاي");
+      toast(mode === "online" ? "تعذّر إنشاء الغرفة، تأكد من الإنترنت" : "تعذّر إنشاء الغرفة، تأكد من اتصال الواي فاي");
       return;
     }
     role = "host";
@@ -152,7 +157,7 @@
   function stopFind() {
     clearInterval(pruneT);
     pruneT = null;
-    if (Lan) Lan.stopScan();
+    if (Lan && Lan.stopScan) Lan.stopScan();
   }
   async function join(r) {
     stopFind();
@@ -169,7 +174,93 @@
     renderRoom();
     Lan.send({ data: JSON.stringify({ t: "join", name: me.name }) });
   }
+  const MAPN = { airport: "✈️ المطار", hangar: "🏭 الحظيرة", port: "⚓ الميناء", desert: "🏜️ الصحرا" };
+  const curMap = () => (typeof selectedMap !== "undefined" ? selectedMap : "airport");
+  // ---------- قايمة السيرفرات (أونلاين) ----------
+  let srvList = [], srvT = null, lastSrv = null, quickT = null, joining = false;
+  let omode = typeof selectedMode !== "undefined" && selectedMode === "ctf" ? "ctf" : "tdm"; // نوع المباراة المختار
+  function stopSrv() { clearInterval(srvT); srvT = null; }
+  function showSrv() {
+    show("lan-srv");
+    refreshSrv();
+    stopSrv();
+    srvT = setInterval(refreshSrv, 10000);
+  }
+  async function refreshSrv() {
+    if (!Online || !Online.configured()) { $("srv-note").textContent = "الأونلاين لسه مش متفعّل: لازم تنشر الريلاي وتحط رابطه في online-config.js (شوف README)."; return; }
+    try {
+      const r = await Online.list();
+      srvList = r.servers || [];
+      $("srv-note").textContent = "";
+      renderSrv(r.max || MAX);
+    } catch (e) { $("srv-note").textContent = "تعذّر تحميل السيرفرات، تأكد من الإنترنت"; }
+  }
+  const modeBtns = () => (document.querySelectorAll ? document.querySelectorAll("#srv-modes [data-om]") : []);
+  // أربع خرائط بس: كل واحدة عليها عدد اللاعبين فيها، والضغط بيدخّلك أنسب سيرفر تلقائي
+  function renderSrv(max) {
+    const box = $("srv-list");
+    box.textContent = "";
+    modeBtns().forEach((x) => x.classList.toggle("on", x.dataset.om === omode));
+    Object.keys(MAPN).forEach((m) => {
+      const mine = srvList.filter((v) => v.m === m && v.d === omode);
+      const total = mine.reduce((a, v) => a + v.c, 0);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "lan-room-btn";
+      b.textContent = MAPN[m] + " — " + (total ? total + " لاعب" : "فاضية");
+      b.onclick = () => joinMap(m, max);
+      box.appendChild(b);
+    });
+  }
+  // أكتر سيرفر فيه لاعبين من الخريطة وغير ممتلئ (أو أول سيرفر فاضي لو مفيش حد)
+  function joinMap(m, max) {
+    const open = srvList.filter((v) => v.m === m && v.d === omode && v.c < max).sort((a, b) => b.c - a.c || a.n - b.n);
+    if (!open.length) { toast("الخريطة دي ممتلئة دلوقتي"); return; }
+    joinServer(m, omode, open[0].n);
+  }
+  async function joinServer(map, mode, n) {
+    if (joining || !Online || !Online.configured()) return;
+    joining = true;
+    me = { id: -1, name: getName() };
+    stopSrv();
+    let r;
+    try { r = await Online.join(map, mode, n); }
+    catch (e) {
+      joining = false;
+      toast(e && e.message === "full" ? "السيرفر ممتلئ" : "تعذّر الاتصال، تأكد من الإنترنت");
+      showSrv();
+      return;
+    }
+    joining = false;
+    lastSrv = { map, mode, n };
+    if (typeof selectedMap !== "undefined") selectedMap = map;
+    if (typeof selectedMode !== "undefined") selectedMode = mode;   // المضيف بيبدأ على الخريطة دي، واللاعبين بياخدوها منه
+    role = r.role;
+    if (role === "host") {
+      me = { id: 0, name: me.name };
+      players = [{ id: 0, name: me.name, team: pickTeam() }];
+      show("lan-room");
+      renderRoom();
+      if (window.NT) NT.hostGo();   // المضيف بيبدأ على طول، والباقي بيدخلوا أثناء المباراة
+    } else {
+      players = [];
+      show("lan-room");
+      renderRoom();
+      Online.send({ data: JSON.stringify({ t: "join", name: me.name }) });
+    }
+  }
+  function setMode(m) {
+    mode = m;
+    Lan = m === "online" ? Online : LanBase;
+    code = "";
+    const on = m === "online";
+    $("lan-open-title").textContent = on ? "🌐 أونلاين" : "📶 واي فاي محلي";
+    $("lan-note").textContent = on ? "" : (LanBase ? "كل الأجهزة لازم تكون على نفس شبكة الواي فاي (أو هوت سبوت أحدهم)." : "هذه الميزة تعمل داخل تطبيق الأندرويد فقط، ولا تعمل في المتصفح.");
+    $("lan-create").disabled = $("lan-find").disabled = !Lan;
+    if (on) showSrv(); else { stopSrv(); show("lan-home"); }
+  }
   function leave(msg) {
+    clearTimeout(quickT);
     if (window.NT && NT.on) NT.quit(true); // الخروج أثناء المباراة بسبب الشبكة: نرجع للقائمة
     busy = false;
     if (Lan && role === "host") Lan.stopHost();
@@ -177,11 +268,13 @@
     role = null;
     players = [];
     stopFind();
-    show("lan-home");
+    if (mode === "online") showSrv(); else show("lan-home");
     if (msg) toast(msg);
   }
   function closeAll() {
+    stopSrv();
     leave();
+    stopSrv();
     $("lan").classList.add("hidden");
   }
 
@@ -191,10 +284,12 @@
     if (!m) return;
     if (role === "host" && m.t === "join") {
       if (players.some((p) => p.id === e.id)) return;
-      if (busy) { sendHost(e.id, { t: "busy" }); Lan.kick({ id: e.id }); return; }
+      if (busy && mode !== "online") { sendHost(e.id, { t: "busy" }); Lan.kick({ id: e.id }); return; }
       if (players.length >= MAX) { sendHost(e.id, { t: "full" }); Lan.kick({ id: e.id }); return; }
-      players.push({ id: e.id, name: uniqueName(m.name), team: pickTeam() });
+      const np = { id: e.id, name: uniqueName(m.name), team: pickTeam() };
+      players.push(np);
       pushLobby();
+      if (mode === "online" && window.NT && NT.on) NT.lateJoin(np);   // دخول أثناء المباراة
     } else if (role === "client" && m.t === "lobby") {
       players = m.players || [];
       me.id = m.you;
@@ -224,7 +319,11 @@
     renderRooms();
   }
   function onLink(e) {
-    if (e.state === "closed" && role === "client") leave("انقطع الاتصال بالغرفة");
+    if (e.state === "closed" && role) {
+      const again = mode === "online" && role === "client";
+      leave(again ? "المضيف خرج، بندخل السيرفر من جديد…" : "انقطع الاتصال");
+      if (again && lastSrv) { clearTimeout(quickT); quickT = setTimeout(() => joinServer(lastSrv.map, lastSrv.mode, lastSrv.n), 1200); }
+    }
   }
 
   // ---------- واجهة الشبكة لمنطق المباراة (net.js) ----------
@@ -232,11 +331,13 @@
     get isHost() { return role === "host"; },
     get myId() { return me.id; },
     get players() { return players; },
+    get online() { return mode === "online"; },
     sendHost(obj) { if (Lan) Lan.send({ data: JSON.stringify(obj) }); },
     sendTo(id, obj) { if (Lan && role === "host" && id !== 0) sendHost(id, obj); },
     sendAll(obj, exceptId) {
       if (!Lan || role !== "host") return;
       const data = JSON.stringify(obj);
+      if (Lan.broadcast) { Lan.broadcast({ data, except: exceptId }); return; }
       players.forEach((p) => { if (p.id !== 0 && p.id !== exceptId) Lan.send({ id: p.id, data }); });
     },
     // أثناء المباراة الغرفة بتظهر «ممتلئة» للي بيدور، وأي حد يحاول يدخل بيترفض
@@ -248,30 +349,36 @@
   };
 
   // ---------- ربط الواجهة ----------
+  function openPanel(m) {
+    try { $("lan-name").value = localStorage.getItem("tu_name") || ""; } catch (e) {}
+    $("lan").classList.remove("hidden");
+    show("lan-home");
+    setMode(m);
+  }
   function init() {
     if (!$("lan")) return;
-    $("lan-open").addEventListener("click", () => {
-      try { $("lan-name").value = localStorage.getItem("tu_name") || ""; } catch (e) {}
-      $("lan").classList.remove("hidden");
-      show("lan-home");
-      $("lan-note").textContent = Lan ? "كل الأجهزة لازم تكون على نفس شبكة الواي فاي (أو هوت سبوت أحدهم)." : "هذه الميزة تعمل داخل تطبيق الأندرويد فقط، ولا تعمل في المتصفح.";
-      $("lan-create").disabled = $("lan-find").disabled = !Lan;
-    });
+    $("lan-open").addEventListener("click", () => openPanel("lan"));
+    const oo = $("online-open");
+    if (oo) oo.addEventListener("click", () => openPanel("online"));
     $("lan-back").addEventListener("click", () => {
       if (!$("lan-room").classList.contains("hide") || !$("lan-scan").classList.contains("hide")) leave();
       else closeAll();
     });
-    if (!Lan) return;
-    $("lan-create").addEventListener("click", createRoom);
-    $("lan-find").addEventListener("click", startFind);
+    $("lan-create").addEventListener("click", () => { if (Lan) createRoom(); });
+    $("lan-find").addEventListener("click", () => { if (Lan) startFind(); });
+    modeBtns().forEach((b) => b.addEventListener("click", () => { omode = b.dataset.om; renderSrv(MAX); refreshSrv(); }));
     $("lan-scan-back").addEventListener("click", () => { stopFind(); show("lan-home"); });
     $("lan-leave").addEventListener("click", () => leave());
     $("lan-shuffle").addEventListener("click", () => { if (role === "host") { shuffleTeams(); pushLobby(); } });
     $("lan-start").addEventListener("click", () => { if (role === "host" && players.length >= 2 && window.NT) NT.hostGo(); });
-    Lan.addListener("msg", onMsg);
-    Lan.addListener("drop", onDrop);
-    Lan.addListener("host", onHost);
-    Lan.addListener("link", onLink);
+    [LanBase, Online].forEach((T) => {
+      if (!T) return;
+      // الأحداث بتتعالج بس لو ده الناقل الحالي
+      T.addListener("msg", (e) => { if (T === Lan) onMsg(e); });
+      T.addListener("drop", (e) => { if (T === Lan) onDrop(e); });
+      T.addListener("host", (e) => { if (T === Lan) onHost(e); });
+      T.addListener("link", (e) => { if (T === Lan) onLink(e); });
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

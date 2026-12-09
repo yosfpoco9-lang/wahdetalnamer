@@ -947,3 +947,17 @@ body.le #ws{display:grid}
 #medt.r-l,#medt.r-t{animation:medg 1s ease-in-out infinite alternate}
 #medt.r-t{padding:14px 24px 14px 18px}#medt.r-t i{font-size:46px}
 @keyframes medg{to{box-shadow:0 0 36px 4px var(--rc),0 6px 18px rgba(0,0,0,.5)}}
+
+
+.lan .lan-head #lan-name{width:150px;padding:6px 8px;border-radius:8px;border:1px solid var(--tu-border);background:var(--tu-card);color:var(--tu-text);font:700 14px Tajawal,sans-serif;text-align:center;user-select:text}
+#lan-srv{gap:10px}
+.srv-top{color:var(--tu-amber);font-size:17px}
+#srv-list{display:flex;flex-direction:column;gap:8px;width:min(420px,88vw)}
+#lan-srv .lan-btn.on{background:linear-gradient(135deg,var(--tu-amber),#9c6b11);border:0;color:#1a1300}
+
+/* وقت التقريب: إخفاء السكين والقنبلة والقفز */
+body.zm #acts #bk,body.zm #acts #bg,body.zm #acts #bj{display:none!important}
+
+/* جويستيك ثابتة (من الإعدادات) */
+body.fj #js{display:block!important;top:auto;left:calc(env(safe-area-inset-left,0px) + 100px);bottom:calc(env(safe-area-inset-bottom,0px) + 30px);margin:0 0 0 -55px;opacity:.75}
+body.fj.lh #js{left:auto;right:calc(env(safe-area-inset-right,0px) + 100px);margin:0 -55px 0 0}

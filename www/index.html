@@ -39,6 +39,7 @@
       </div>
     </div>
     <button type="button" id="lan-open" class="tu-lan-btn">👥 مع الأصدقاء (واي فاي)</button>
+    <button type="button" id="online-open" class="tu-lan-btn">🌐 أونلاين</button>
     <button type="button" id="cfg-open" class="tu-lan-btn">⚙️ الإعدادات</button>
     <div class="tu-status-bar">
       <span class="tu-status-dot"></span>
@@ -173,6 +174,8 @@
       <input id="cfg-vol" type="range" min="0" max="1" step="0.05" value="0.8">
       <label>الموسيقى الهادية</label>
       <button type="button" id="cfg-mus" class="lan-btn">شغّالة</button>
+      <label>شكل عصا الحركة (الجويستيك)</label>
+      <button type="button" id="cfg-fj" class="lan-btn">متحركة: بتظهر مكان ما تلمس</button>
       <label>وضع اليد الشمال</label>
       <button type="button" id="cfg-lh" class="lan-btn">مقفول</button>
       <label>صعوبة البوتات <small>(مواجهة فرق · موجات · علم)</small></label>
@@ -203,17 +206,26 @@
   <header class="lan-head">
     <button type="button" id="lan-back" class="lan-btn lan-ghost">رجوع</button>
     <h2>اللعب مع الأصدقاء</h2>
-    <span class="lan-wifi">📶 واي فاي محلي</span>
+    <input id="lan-name" maxlength="14" placeholder="اسمك في اللعبة" autocomplete="off">
+    <span class="lan-wifi" id="lan-open-title">📶 واي فاي محلي</span>
   </header>
 
   <div id="lan-home" class="lan-screen">
-    <label for="lan-name">اسمك في اللعبة</label>
-    <input id="lan-name" maxlength="14" placeholder="اكتب اسمك" autocomplete="off">
     <div class="lan-row">
       <button type="button" id="lan-create" class="lan-btn lan-main">إنشاء غرفة</button>
       <button type="button" id="lan-find" class="lan-btn">البحث عن غرف</button>
     </div>
     <p id="lan-note" class="lan-note"></p>
+  </div>
+
+  <div id="lan-srv" class="lan-screen hide">
+    <div class="srv-top"><b>اختار النوع والخريطة</b></div>
+    <div id="srv-modes" class="lan-row">
+      <button type="button" class="lan-btn on" data-om="tdm">🎯 مواجهة فرق</button>
+      <button type="button" class="lan-btn" data-om="ctf">🚩 وضع العلم</button>
+    </div>
+    <div id="srv-list"></div>
+    <p id="srv-note" class="lan-note"></p>
   </div>
 
   <div id="lan-scan" class="lan-screen hide">
@@ -272,6 +284,8 @@
 <script src="three.min.js"></script>
 <script src="menu.js"></script>
 <script src="settings.js"></script>
+<script src="online-config.js"></script>
+<script src="online.js"></script>
 <script src="lan.js"></script>
 <script src="models.js"></script>
 <script src="game.js"></script>
