@@ -944,3 +944,13 @@ body.zm #acts #bk,body.zm #acts #bg,body.zm #acts #bj{display:none!important}
 /* جويستيك ثابتة (من الإعدادات) */
 body.fj #js{display:block!important;top:auto;left:calc(env(safe-area-inset-left,0px) + 100px);bottom:calc(env(safe-area-inset-bottom,0px) + 30px);margin:0 0 0 -55px;opacity:.75}
 body.fj.lh #js{left:auto;right:calc(env(safe-area-inset-right,0px) + 100px);margin:0 -55px 0 0}
+
+/* ===== إشعار الميداليات: صغير وعلى الجنب (مايغطيش الرؤية) ===== */
+#medt{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 136px);transform:translateX(-14px);gap:6px;padding:4px 9px 4px 7px;border-width:1px;border-radius:8px;min-width:0;max-width:170px;background:rgba(11,17,23,.82);box-shadow:0 0 8px -2px var(--rc,#fff)}
+#medt.show{transform:translateX(0)}
+#medt i{font-size:20px}
+#medt small{font-size:9px;line-height:1.2}
+#medt b{font-size:12px;line-height:1.25;white-space:nowrap}
+#medt em{font-size:9px;line-height:1.2}
+#medt.r-l,#medt.r-t{animation:none}
+#medt.r-t{padding:5px 10px 5px 8px}#medt.r-t i{font-size:22px}
