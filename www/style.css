@@ -879,25 +879,6 @@ body.drv #acts #bv{grid-area:1/1}
 body.lh #acts{right:auto;left:calc(env(safe-area-inset-left,0px) + 14px)}
 @media (max-width:720px){body.lh #hp{left:auto;right:calc(env(safe-area-inset-right,0px) + 12px)}}
 
-/* ===== Killstreaks (streaks.js) ===== */
-#ksc{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 136px);display:none;pointer-events:none;direction:rtl;color:#fff;font-weight:800;padding:3px 10px 4px;background:#0b1117b3;border-right:3px solid #ff8a2a;border-radius:6px;text-shadow:none;line-height:1.25}
-#ksc b{font-size:18px;color:#ffb347}
-#ksc small{display:block;font-size:11px;opacity:.85;font-weight:700}
-#ks{position:fixed;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(env(safe-area-inset-top,0px) + 184px);display:none;gap:8px;direction:ltr;pointer-events:none}
-.ksb{position:relative;pointer-events:auto;width:52px;height:52px;box-sizing:border-box;border-radius:50%;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:800;line-height:1;background:radial-gradient(circle at 35% 30%,#ffb347,#c4561a);border:2px solid #fff;box-shadow:0 0 16px rgba(255,138,42,.75),0 3px 10px rgba(0,0,0,.45);animation:ksp 1.1s ease-in-out infinite;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.ksb i{font-style:normal;font-size:22px}
-.ksb small{font-size:9px;margin-top:2px}
-.ksb em{position:absolute;top:-6px;right:-6px;font-style:normal;font-size:11px;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#0b1117;color:#fff;text-align:center}
-.ksb em:empty{display:none}
-.ksb:active{transform:scale(.9)}
-@keyframes ksp{50%{box-shadow:0 0 26px rgba(255,200,90,1),0 3px 10px rgba(0,0,0,.45)}}
-#ksh{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 70px 14px rgba(70,170,255,.55);transition:opacity .25s}
-#ksh.on{opacity:.55}
-#ksh.on.end{animation:ksb .5s steps(2) infinite}
-#ksh.hit{animation:ksh .35s ease-out}
-@keyframes ksb{50%{opacity:.12}}
-@keyframes ksh{0%{opacity:1;box-shadow:inset 0 0 90px 30px rgba(140,210,255,.9)}100%{opacity:.55}}
-
 /* ===== أرقام الضرر (hitfx.js) ===== */
 .dmn{position:fixed;pointer-events:none;transform:translate(-50%,-50%);font-weight:900;font-size:17px;color:#fff;text-shadow:0 0 3px #000,0 1px 5px #000;animation:dmf .85s ease-out forwards;z-index:5}
 .dmn.h{color:#ffd23f;font-size:21px}
@@ -907,18 +888,18 @@ body.lh #acts{right:auto;left:calc(env(safe-area-inset-left,0px) + 14px)}
 /* ===== تخصيص الأزرار (layout.js) + مساعدة الحجم ===== */
 #acts .b{transform:scale(var(--bs,1))}
 #acts .b:active{transform:scale(calc(var(--bs,1)*.9))}
-#ks{transform-origin:left top}#ws{transform-origin:right top}
-.ksb:active{transform:scale(.9)}
+#ws{transform-origin:right top}
+
 #le{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:300;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(11,17,23,.92);border:1px solid var(--tu-border);color:#fff;font:700 14px Tajawal,sans-serif;direction:rtl}
 #le.hide{display:none}
 #le button{padding:6px 12px;border-radius:9px;border:1px solid var(--tu-border);background:var(--tu-card);color:#fff;font:800 14px Tajawal,sans-serif}
 #le button.main{background:linear-gradient(135deg,var(--tu-amber),#9c6b11);color:#1a1300;border:0}
 body.le{touch-action:none}
-body.le #acts,body.le #acts .b,body.le #ks,body.le #ws,body.le #ws .b{pointer-events:auto;touch-action:none}
+body.le #acts,body.le #acts .b,body.le #ws,body.le #ws .b{pointer-events:auto;touch-action:none}
 body.le #acts .b,body.le #ws .b{outline:2px dashed #ffd23f;outline-offset:2px}
 body.le #acts #bh,body.le #acts #bv{display:flex}
-body.le #ks{display:flex!important;outline:2px dashed #ffd23f;outline-offset:4px}
-body.le .ksb{display:flex!important;animation:none}
+
+
 body.le #ws{display:grid}
 
 /* ===== الميداليات (medals.js) ===== */

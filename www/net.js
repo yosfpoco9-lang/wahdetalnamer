@@ -223,7 +223,7 @@ const NT = (function () {
     if (m.v !== A.id) stat(vn, vr).d++;
     if (b && b.id !== A.id) stat(b.name, rel(b.team)).k++;
     if (b && b.id === A.id) {
-      pk++; pXp += 10; xp("+10"); window.KS && KS.kill(m.w); window.MED && MED.kill(m.w); stat("أنت", 0).k = pk;
+      pk++; pXp += 10; xp("+10"); window.MED && MED.kill(m.w); stat("أنت", 0).k = pk;
       res[w] = Math.min(res[w] + Math.ceil(W[w].mag / 2), W[w].mag * 8);
     }
     kill(bn, m.w || "رشاش", vn, vr === 0 ? 1 : 0);

@@ -264,7 +264,7 @@
     // سماء وضباب الصحرا
     const bg = cvt(2, 256, x => { const q = x.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, '#3a78c0'); q.addColorStop(.45, '#8fc1e3'); q.addColorStop(.8, '#e9d9b6'); q.addColorStop(1, '#e9d3a4'); x.fillStyle = q; x.fillRect(0, 0, 2, 256) });
     MPS.desert = { gh: (x, z) => { let m = 0; for (const f of SOLID) { const v = lfAt(f, x, z) - .05; if (v > m) m = v } return m }, n: 'الصحرا', b: HB, a: A0, e: E0, r: 9, s: A0, y: -PI / 4, ob: OBd, om: OMd, bg, fog: new T.Fog(0xe9d3a4, 90, 470), hi: 1, si: .95, sp: 1.3 };
-    CRC.desert = [[[-86, 98], [-90, 90], [-82, 104], [-94, 86], [-80, 94]], [[4, -4], [10, 6], [-6, 8], [8, -12], [-10, -4]]];
+    CRC.desert = [[-86, 98], [-90, 90], [-82, 104], [-94, 86], [-80, 94]];   // صندوق عند قاعدة كل فريق (التاني بيتحسب مقلوب)
     TRC.desert = [[-65, 65], [65, -65]];                // العربيتين: واحدة جنب كل قاعدة على الطريق
   }
 
