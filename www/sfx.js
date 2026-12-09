@@ -59,7 +59,9 @@
     /* 3 شوزن   */ { n: .24, g: .85, lp: 2300, t0: 100, t1: 38, tg: .85, tail: .25 },
     /* 4 خفيف   */ { n: .08, g: .5, lp: 3600, t0: 125, t1: 50, tg: .55, tail: 0 },
     /* 5 صاروخ  */ { n: .55, g: .55, lp: 1800, t0: 85, t1: 30, tg: .7, tail: .4, sweep: 1 },
-    /* 6 رشاش العربية */ { n: .11, g: .6, lp: 3000, t0: 105, t1: 42, tg: .65, tail: 0 },
+    /* 6 تسلا (بيتعمل بـ zap) */ { n: .12, g: .5, lp: 6000, t0: 200, t1: 90, tg: .4, tail: 0 },
+    /* 7 جاذبية (بيتعمل بـ whoom) */ { n: .2, g: .5, lp: 900, t0: 120, t1: 40, tg: .6, tail: 0 },
+    /* 8 رشاش العربية */ { n: .11, g: .6, lp: 3000, t0: 105, t1: 42, tg: .65, tail: 0 },
   ];
   function gun(i, v, pan, far) {            // far: 0 قريب .. 1 بعيد (بيقفل الفلتر ويشيل الدوبّة)
     const p = GUN[i] || GUN[0], t = ac.currentTime, d = out(pan), lp = p.lp * (1 - .7 * far);
@@ -69,6 +71,15 @@
     if (!far || far < .6) tone(t, .13, p.tg * v * (1 - far), p.t0 * jit, p.t1, 'sine', d);
     if (p.tail) noise(t + .035, .45, p.tail * v * (1 - far * .5), 'lowpass', 900, 220, .5, d);   // صدى بعيد
   }
+  function zap() {                          // مدفع تسلا: طقّة كهربا + صفير نازل
+    const t = ac.currentTime;
+    tone(t, .22, .5, 2400, 260, 'sawtooth', master); tone(t, .12, .3, 180, 60, 'square', master);
+    noise(t, .18, .45, 'highpass', 3000, 6000, .8, master); tone(t + .05, .15, .25, 1400, 200, 'sawtooth', master);
+  }
+  function whoom() {                        // قاذف الجاذبية: دوّة واطية + شفط
+    const t = ac.currentTime;
+    tone(t, .4, .6, 320, 45, 'sine', master); noise(t, .25, .35, 'lowpass', 1200, 200, .6, master); tone(t + .1, .3, .2, 90, 400, 'triangle', master);
+  }
   function relPan(x, z) {                   // اتجاه ومسافة مصدر الصوت بالنسبة للاعب
     const dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz) || 1;
     return { d, pan: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d };
@@ -76,7 +87,7 @@
 
   const API = {
     /* طلقة اللاعب أو رشاش العربية */
-    shot(i) { if (!ok()) return; gun(i, 1, 0, 0) },
+    shot(i) { if (!ok()) return; if (i === 6) return zap(); if (i === 7) return whoom(); gun(i, 1, 0, 0) },
     /* طلقة بوت/زميل — بتتأثر بالمسافة */
     foeShot(x, z) {
       if (!ok() || !budget(5)) return;

@@ -4,7 +4,9 @@ const weaponNames = {
   pistol: "المسدس",
   shotgun: "الشوزن",
   lmg: "الرشاش الخفيف",
-  rpg: "القاذف الصاروخي"
+  rpg: "القاذف الصاروخي",
+  tesla: "مدفع تسلا",
+  grav: "قاذف الجاذبية"
 };
 
 let selectedMode = "tdm";

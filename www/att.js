@@ -2,9 +2,9 @@
 // الاختيارات بتتخزن في الجهاز، وبتتطبق على إحصائيات السلاح وقت بدء المهمة (applyAtt بتتندهي من start() في game.js)
 (function () {
   const LS = "tu_att_v1";
-  const KEYS = ["rifle", "sniper", "pistol", "shotgun", "lmg", "rpg"];
-  const NAMES = { rifle: "الرشاش", sniper: "القناصة", pistol: "المسدس", shotgun: "الشوزن", lmg: "الرشاش الخفيف", rpg: "القاذف الصاروخي" };
-  const ICONS = { rifle: "🔫", sniper: "🎯", pistol: "🔫", shotgun: "💥", lmg: "⛓️", rpg: "🚀" };
+  const KEYS = ["rifle", "sniper", "pistol", "shotgun", "lmg", "rpg", "tesla", "grav"];
+  const NAMES = { rifle: "الرشاش", sniper: "القناصة", pistol: "المسدس", shotgun: "الشوزن", lmg: "الرشاش الخفيف", rpg: "القاذف الصاروخي", tesla: "مدفع تسلا", grav: "قاذف الجاذبية" };
+  const ICONS = { rifle: "🔫", sniper: "🎯", pistol: "🔫", shotgun: "💥", lmg: "⛓️", rpg: "🚀", tesla: "⚡", grav: "🌀" };
 
   // نسخة احتياطية من القيم الأصلية (لو game.js ما اتحملش لأي سبب) — الأصل بيتقرا من W نفسها وقت التشغيل
   const BASE_FALLBACK = [
@@ -13,9 +13,11 @@
     { dmg: 1.2, rate: .28, rl: 1.1, mag: 12 },
     { dmg: .7, pel: 9, spr: .07, rate: .9, rl: 2, mag: 6 },
     { dmg: .7, rate: .06, rl: 1.5, mag: 40, auto: 1, spr: .025 },
-    { dmg: 6, splash: 7, rate: 1.4, rl: 3, mag: 2 }
+    { dmg: 6, splash: 7, rate: 1.4, rl: 3, mag: 2 },
+    { dmg: 1.8, rate: .5, rl: 2.2, mag: 8, spr: .004, chain: 3 },
+    { dmg: 4, splash: 5, rate: 1.6, rl: 2.8, mag: 3 }
   ];
-  const BAL_FALLBACK = [{ v: 380, z: 45 }, { v: 600, z: 100 }, { v: 240, z: 20 }, { v: 200, z: 15 }, { v: 340, z: 45 }, { v: 90, z: 0 }];
+  const BAL_FALLBACK = [{ v: 380, z: 45 }, { v: 600, z: 100 }, { v: 240, z: 20 }, { v: 200, z: 15 }, { v: 340, z: 45 }, { v: 90, z: 0 }, { v: 900, z: 0 }, { v: 110, z: 0 }];
   const ZF_FALLBACK = { 0: 28.7, 1: 11, 5: 42 };
   const SS_FALLBACK = { 0: .0018, 1: .0011, 5: .0027 };
 
@@ -257,6 +259,51 @@
         ["🏹", "قنص صاروخي", { optic: "x4", warhead: "apw", motor: "twin", stock: "cheek" }],
         ["🏃", "خفيف سريع", { warhead: "lightw", tube: "lighttube", load: "autol", motor: "boostm" }]
       ]
+    },
+    tesla: {
+      slots: [
+        slot("coil", "🌀", "الملف", [
+          ["arc", "⚡", "ملف متشعب", "قفزة برق زيادة على أهداف أكتر، بضرر أقل شوية.", { c: 1, d: .9 }],
+          ["foc", "🎯", "ملف مركّز", "ضرر أعلى من غير قفزات زيادة.", { d: 1.25 }],
+          ["storm", "🌩️", "ملف العاصفة", "قفزتين زيادة مع تعمير أبطأ.", { c: 2, l: 1.15 }]
+        ]),
+        slot("cap", "🔋", "المكثف", [
+          ["fastc", "⚡", "مكثف سريع", "إطلاق أسرع.", { r: .75 }],
+          ["hvc", "💥", "مكثف عالي الجهد", "ضرر أعلى مع إطلاق أبطأ.", { d: 1.3, r: 1.25 }]
+        ]),
+        slot("batt", "🔌", "البطارية", [
+          ["big", "📦", "بطارية كبيرة", "شحنات أكتر مع تعمير أبطأ.", { g: 1.5, l: 1.1 }],
+          ["swap", "🔁", "تبديل سريع", "تعمير أسرع بكتير.", { l: .6 }],
+          ["mini", "🧩", "بطارية صغيرة", "شحنات أقل لكن أخف وأسرع.", { g: .75, l: .8, s: 1.04 }]
+        ]),
+        slot("grip", "✊", "المقبض", pick("grip", ["vert", "ang", "ergo"])),
+        slot("stock", "🪵", "الكتف", pick("stock", ["light", "heavy", "cheek"]))
+      ],
+      presets: [
+        ["🌩️", "عاصفة", { coil: "storm", batt: "big" }],
+        ["🎯", "مركّز", { coil: "foc", cap: "hvc" }],
+        ["⚡", "سريع", { cap: "fastc", batt: "swap", grip: "ergo" }]
+      ]
+    },
+    grav: {
+      slots: [
+        slot("core", "🌀", "النواة", [
+          ["wide", "🕳️", "نواة واسعة", "مدى سحب وانفجار أكبر بضرر أقل شوية.", { x: 1.4, d: .9 }],
+          ["dense", "⚫", "نواة كثيفة", "ضرر أعلى بمدى أصغر.", { d: 1.35, x: .85 }],
+          ["fastc", "💨", "نواة خفيفة", "قذيفة أسرع وإطلاق أسرع.", { v: 1.3, r: .85 }]
+        ]),
+        slot("cell", "🔋", "الخلايا", [
+          ["cells", "📦", "خلايا إضافية", "قذيفة زيادة في الحمولة.", { g: 1.67, l: 1.1 }],
+          ["quick", "⚡", "تعمير سريع", "تعمير أسرع بكتير.", { l: .6 }]
+        ]),
+        slot("grip", "✊", "المقبض", pick("grip", ["vert", "ang", "ergo"])),
+        slot("stock", "🪵", "الكتف", pick("stock", ["light", "heavy", "cheek"]))
+      ],
+      presets: [
+        ["🕳️", "ثقب أسود", { core: "wide", cell: "cells" }],
+        ["⚫", "سحق", { core: "dense", stock: "heavy" }],
+        ["💨", "خاطف", { core: "fastc", cell: "quick", grip: "ergo" }]
+      ]
     }
   };
 
@@ -291,7 +338,7 @@
     const b = W0[i];
     const r = {
       dmg: b.dmg, pel: b.pel || 1, rate: b.rate, rl: b.rl, mag: b.mag, spr: b.spr || .01, kk: 1,
-      v: BAL0[i].v, spd: 1, fl: 1, hs: 0, splash: b.splash || 0, fov: ZF0[i] || 75, rd: 0, auto: b.auto || 0
+      v: BAL0[i].v, spd: 1, fl: 1, hs: 0, splash: b.splash || 0, fov: ZF0[i] || 75, rd: 0, auto: b.auto || 0, chain: b.chain || 0
     };
     const list = chosen(i, m);
     list.forEach((o) => { if (o.fx.set) Object.assign(r, o.fx.set); });
@@ -309,6 +356,7 @@
       if (f.f) r.fl *= f.f;
       if (f.h) r.hs += f.h;
       if (f.x) r.splash *= f.x;
+      if (f.c) r.chain += f.c;
       if (f.n) r.pel = Math.max(1, r.pel + f.n);
       if (f.z) { r.fov = f.z; r.rd = f.o ? 1 : 0; }
     });
@@ -325,7 +373,9 @@
     { mz: [0, .012, -.205], gr: null, mg: [0, -.15, .065], lz: [0, -.045, -.1], sk: null, op: [0, .045, .08] },
     { mz: [0, .025, -.5], gr: [0, -.07, -.22], mg: null, lz: [0, -.07, -.2], sk: [0, -.02, .43], op: [0, .047, -.1] },
     { mz: [0, 0, -.51], gr: [0, -.06, -.3], mg: [-.065, -.12, .02], lz: [.045, 0, -.34], sk: [0, -.03, .42], op: [0, .1, -.04] },
-    { mz: null, gr: [0, -.1, -.1], mg: null, lz: [0, -.07, -.05], sk: null, op: [0, .05, .05] }
+    { mz: null, gr: [0, -.1, -.1], mg: null, lz: [0, -.07, -.05], sk: null, op: [0, .05, .05] },
+    { mz: null, gr: null, mg: null, lz: null, sk: [0, -.025, .41], op: null },
+    { mz: null, gr: null, mg: null, lz: null, sk: [0, -.025, .41], op: null }
   ];
   function visualize(i, m) {
     try {
@@ -415,6 +465,7 @@
       if (m.pel > 1 || W0[i].pel) X.pel = m.pel;
       if (m.hs) X.hs = 2.5 + m.hs;
       if (W0[i].splash) X.splash = m.splash;
+      if (W0[i].chain) X.chain = m.chain;
       if (m.auto) X.auto = 1; else delete X.auto;
       BAL[i] = Object.assign({}, BAL0[i], { v: m.v });
       const baseF = ZF0[i];
@@ -445,7 +496,7 @@
   function effectChips(o, i) {
     const out = [], f = o.fx;
     Object.keys(f).forEach((k) => {
-      if (k === "set" || k === "o" || k === "n") return;
+      if (k === "set" || k === "o" || k === "n" || k === "c") return;
       let ratio;
       if (k === "h") ratio = 1 + f.h / 2.5;
       else if (k === "z") ratio = (ZF0[i] || 75) / f.z;
@@ -455,6 +506,7 @@
       out.push({ t: LABELS[k] + " " + ltr(arabicDigits(pctText(ratio))), good: p > 0 });
     });
     if (f.n) out.push({ t: "عدد الشظايا " + ltr(arabicDigits((f.n > 0 ? "+" : "−") + Math.abs(f.n))), good: f.n > 0 });
+    if (f.c) out.push({ t: "قفزات البرق " + ltr(arabicDigits((f.c > 0 ? "+" : "−") + Math.abs(f.c))), good: f.c > 0 });
     if (f.set && f.set.pel === 1) out.push({ t: "رصاصة واحدة", good: true });
     if (f.set && f.set.auto) out.push({ t: "إطلاق آلي", good: true });
     return out;

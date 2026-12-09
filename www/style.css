@@ -641,6 +641,8 @@ button{font:800 22px Tajawal,sans-serif;background:var(--acc);color:#fff;border:
 .tu-weapon-card.selected::before{opacity:.3}
 .tu-weapon-card[data-weapon="rifle"]::before{content:"\1F52B"}
 .tu-weapon-card[data-weapon="sniper"]::before{content:"\1F3AF"}
+.tu-weapon-card[data-weapon="tesla"]::before{content:"\26A1"}
+.tu-weapon-card[data-weapon="grav"]::before{content:"\1F300"}
 .tu-weapon-card[data-weapon="pistol"]::before{content:"\1F52B"}
 .tu-weapon-card[data-weapon="shotgun"]::before{content:"\1F4A5"}
 .tu-weapon-card[data-weapon="lmg"]::before{content:"\1F4A3"}
