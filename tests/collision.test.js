@@ -1,4 +1,5 @@
 // اختبار حدود التصادم: بيقارن أبعاد كل مجسم (models.js) بصناديق التصادم الحقيقية المكتوبة في game.js
+// (مجسمات المطار الجديد مش من models.js، وتصادمها في airport.js واتختبر في tests/airport.test.js)
 // لو غيّرت شكل مجسم أو صندوقه وبقى فيه جزء بيعدّي منه اللاعب، الاختبار بيقع وبيقولك أنهي جزء.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { MD, worldBoxes } = require('./models-stub.js');
@@ -10,7 +11,7 @@ function fn(name) {
   let d = 0, k = game.indexOf('{', i); for (; k < game.length; k++) { if (game[k] == '{') d++; else if (game[k] == '}' && !--d) break }
   return game.slice(i, k + 1);
 }
-const helpers = fn('fjOB') + fn('alOB');
+const helpers = fn('fjOB');
 // يطلّع صناديق التصادم من سطر OB.push(...) بتاع المجسم نفسه في game.js (origin = مكان المجسم)
 function boxesOf(re, vars, origin) {
   const m = game.match(re); if (!m) throw new Error('الصيغة اتغيّرت في game.js، حدّث الاختبار: ' + re);
@@ -19,14 +20,7 @@ function boxesOf(re, vars, origin) {
 }
 const P0 = { px: 0, pz: 0, x: 0, z: 0, r: 4.5 };
 const models = {
-  airliner: [() => MD.airliner(), boxesOf(/MD\.airliner\(\{fin:fc\}\);fin\(g,px,pz\);OB\.push\((.*?)\);/, P0, [0, 0])],
-  fighter: [() => MD.fighter(), boxesOf(/MD\.fighter\(\),px=HX,pz=HZ-1;fin\(g,px,pz\);OB\.push\((.*?)\)\}/, P0, [0, 0])],
-  stairs: [() => MD.stairs(), boxesOf(/OB\.push\((\{x:px-7\.2,z:pz\+8[^}]*\})\)/, P0, [-7.2, 8])],
-  catering: [() => MD.catering(), boxesOf(/MD\.catering\(\);fin\(g,28,-6\);OB\.push\((.*?)\)\}/, P0, [28, -6])],
-  serviceCar: [() => MD.serviceCar(), boxesOf(/MD\.serviceCar\(\);fin\(g,22,34\);OB\.push\((.*?)\)\}/, P0, [22, 34])],
-  armored: [() => MD.armored(), boxesOf(/MD\.armored\(\);fin\(g,18,-8\);OB\.push\((.*?)\)\}/, P0, [18, -8])],
-  tower: [() => MD.tower(), boxesOf(/MD\.tower\(\);fin\(g,-72,-70\);OB\.push\((.*?)\)\}/, P0, [-72, -70])],
-  cart: [() => MD.cart(), boxesOf(/MD\.cart\(\);fin\(g,x,z\);OB\.push\((.*?)\)\}/, P0, [0, 0])],
+  fighter: [() => MD.fighter(), boxesOf(/const jt=\(px,pz\)=>\{const g=MD\.fighter\(\);fin\(g,px,pz\);OB\.push\((.*?)\)\};/, P0, [0, 0])],
   tank: [() => MD.tank(4.5, 9), boxesOf(/fin\(MD\.tank\(r,9\),x,z\);OB\.push\((.*?)\)\};/, P0, [0, 0])],
 };
 let ok = 0, bad = 0;
