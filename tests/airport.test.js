@@ -82,4 +82,7 @@ T('الترمينال: سلم الدور العلوي (غرب وشرق) بيوص
   for (const s of [1, -1]) { const w = walker(s * 69.5, -80); assert.ok(w.go(s * 69.5, -86), 'سلم'); assert.ok(w.go(s * 69.5, -97), 'فوق'); assert.ok(Math.abs(w.y - 5) < .01, 'y=' + w.y); assert.ok(w.go(s * 70, -102), 'البلكونة x=' + w.x.toFixed(2) + ' z=' + w.z.toFixed(2) + ' y=' + w.y.toFixed(2));
     const v = walker(s * 64, -90); v.go(s * 64, -101); assert.ok(v.y < 1 && v.z > -96, 'دخل تحت البلكونة') } });
 T('الهنجر: اللاعب يدخل من الباب لجوه ويوصل لآخره', () => { for (const x of [-25, 60]) { const w = walker(x, 88); assert.ok(w.go(x + 1, 95), 'جوه'); assert.ok(w.go(x + 8, 102) && w.go(x - 8, 94), 'يتحرك'); const v = walker(x - 14, 88); v.go(x - 14, 100); assert.ok(v.z < 92, 'دخل من الحيطة') } });
+T('الأوتوبيس: اللاعب يدخل من الباب ويمشي بين العربيتين المفصليتين، ومن الحيطة مفيش', () => { for (const [bx, bz] of [[-5, 48], [35, 56], [0, -27]]) {
+  const w = walker(bx + 4.6, bz + 5); assert.ok(w.go(bx + 4.6, bz + 3), 'قدّام الباب'); assert.ok(w.go(bx + 4.6, bz), 'جوه'); assert.ok(w.go(bx - 4.6, bz), 'عدّى المفصل x=' + w.x.toFixed(1));
+  const v = walker(bx - 7.2, bz + 5); v.go(bx - 7.2, bz); assert.ok(v.z > bz + 1.5, 'دخل من الحيطة') } });
 console.log(ok + ' passed');
