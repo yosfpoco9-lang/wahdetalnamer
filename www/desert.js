@@ -285,7 +285,7 @@
     _loadMap(k);
     const on = !!MPS.desert && MP === MPS.desert;
     if (G) G.visible = on;
-    C.far = on ? 520 : 300; C.updateProjectionMatrix();   // الجبال البعيدة محتاجة مدى رؤية أكبر
+    C.far = on ? 520 : (MP.far || 300); C.updateProjectionMatrix();   // الجبال البعيدة محتاجة مدى رؤية أكبر
   };
   const _mk = mk;
   mk = function (x, z, nm) {

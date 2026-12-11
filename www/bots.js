@@ -409,7 +409,7 @@ window.BOT = (function () {
         b.wpT -= dt;
         if (!b.wp2 || b.wpT <= 0 || hyp(b.wp2.x - g.x, b.wp2.z - g.z) < 2) {
           const base = team ? MP.a : MP.e, r = Math.min(26, (MP.b || 60) * .4);
-          b.wp2 = { x: cl(base[0] + rr(-r, r), -MP.b, MP.b), z: cl(base[1] + rr(-r, r), -MP.b, MP.b) }; b.wpT = rr(8, 14);
+          b.wp2 = { x: cl(base[0] + rr(-r, r), -MP.b, MP.b), z: cl(base[1] + rr(-r, r), -(MP.bz || MP.b), MP.bz || MP.b) }; b.wpT = rr(8, 14);
         }
         gx = b.wp2.x; gz = b.wp2.z; gs = 1.5;
       }
