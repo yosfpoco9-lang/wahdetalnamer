@@ -60,4 +60,26 @@ T('السير بيشد اللاعب لفوق ومش بيدفعه برّه الس
   assert.ok(lz1 < -3 && lz1 > -3.3, 'اتحرك لفوق ' + lz1); assert.ok(Math.abs((p.x - R.cx) * c - (p.z - R.cz) * s) < 1e-9, 'فضل في نص السير');
   const top = at(-25); const t0 = JSON.stringify(top); P.belt(top, 1); assert.strictEqual(JSON.stringify(top), t0, 'مفيش شد على المنصة');
   const out = { x: 0, z: 0 }; P.belt(out, 1); assert.deepStrictEqual([out.x, out.z], [0, 0]) });
+
+// ---- لاعب افتراضي بنفس قواعد game.js (pushB + حد الصعود): يدخل البرج ويطلع السلم الحلزوني، ويطلع سلم الترمينال ----
+function walker(x, z) {
+  const o = { x, z, y: 0 };
+  const push = () => { for (let t = 0; t < 2; t++) for (const b of OB) { if (b.h !== undefined && b.h <= o.y + .2) continue; const dx = o.x - b.x, dz = o.z - b.z;
+    if (Math.abs(dx) < b.hx + .5 && Math.abs(dz) < b.hz + .5) { const px = b.hx + .5 - Math.abs(dx), pz = b.hz + .5 - Math.abs(dz); if (px < pz) o.x += Math.sign(dx || 1) * px; else o.z += Math.sign(dz || 1) * pz } } };
+  o.go = (tx, tz) => { for (let i = 0; i < 400 && Math.hypot(tx - o.x, tz - o.z) > .15; i++) { const ox = o.x, oz = o.z, d = Math.hypot(tx - o.x, tz - o.z), st = Math.min(.1, d);
+      o.x += (tx - o.x) / d * st; o.z += (tz - o.z) / d * st; push();
+      const lim = o.y + .12 + Math.hypot(o.x - ox, o.z - oz) * 1.1;
+      if (P.gh(o.x, o.z) > lim) { if (P.gh(o.x, oz) <= lim) o.z = oz; else if (P.gh(ox, o.z) <= lim) o.x = ox; else { o.x = ox; o.z = oz } }
+      o.y = P.gh(o.x, o.z) } return Math.hypot(tx - o.x, tz - o.z) <= .3 };
+  return o;
+}
+T('البرج: اللاعب يدخل من الباب ويطلع السلم الحلزوني لغرفة التحكم (24م)', () => {
+  const w = walker(25, 104); assert.ok(w.go(19, 104), 'الباب'); assert.ok(w.go(20.2, 104), 'جوه');
+  for (let t = .9; t < 6.05; t += .02) { const m = Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))), r = 4 / m; assert.ok(w.go(16 + r * Math.cos(t), 102 + r * Math.sin(t)), 'السلم عند زاوية ' + t.toFixed(2) + ' y=' + w.y.toFixed(1)) }
+  const e = w.go(16, 100.8); assert.ok(e, 'الغرفة x=' + w.x.toFixed(2) + ' z=' + w.z.toFixed(2) + ' y=' + w.y.toFixed(2)); assert.ok(w.y > 23.9, 'y=' + w.y) });
+T('البرج: من برّه مفيش دخول غير من الباب، ومن الأرض مفيش طلوع على العمود', () => { const w = walker(16, 112); w.go(16, 102); assert.ok(Math.hypot(w.x - 16, w.z - 102) > 5, 'دخل من الحيطة'); const v = walker(20.5, 104.5); v.go(16, 102); assert.ok(v.y < 1, 'طلع العمود') });
+T('الترمينال: سلم الدور العلوي (غرب وشرق) بيوصل للبلكونة، ومفيش دخول تحتها', () => {
+  for (const s of [1, -1]) { const w = walker(s * 69.5, -80); assert.ok(w.go(s * 69.5, -86), 'سلم'); assert.ok(w.go(s * 69.5, -97), 'فوق'); assert.ok(Math.abs(w.y - 5) < .01, 'y=' + w.y); assert.ok(w.go(s * 70, -102), 'البلكونة x=' + w.x.toFixed(2) + ' z=' + w.z.toFixed(2) + ' y=' + w.y.toFixed(2));
+    const v = walker(s * 64, -90); v.go(s * 64, -101); assert.ok(v.y < 1 && v.z > -96, 'دخل تحت البلكونة') } });
+T('الهنجر: اللاعب يدخل من الباب لجوه ويوصل لآخره', () => { for (const x of [-25, 60]) { const w = walker(x, 88); assert.ok(w.go(x + 1, 95), 'جوه'); assert.ok(w.go(x + 8, 102) && w.go(x - 8, 94), 'يتحرك'); const v = walker(x - 14, 88); v.go(x - 14, 100); assert.ok(v.z < 92, 'دخل من الحيطة') } });
 console.log(ok + ' passed');
