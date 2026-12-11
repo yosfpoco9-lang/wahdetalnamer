@@ -18,6 +18,14 @@
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const vol = () => (typeof CFG !== 'undefined' && typeof CFG.vol === 'number') ? CFG.vol : .8;
   const mus = () => !(typeof CFG !== 'undefined' && CFG.mus === 0);
+  const mvol = () => (typeof CFG !== 'undefined' && typeof CFG.mv === 'number') ? CFG.mv : .7;
+  const mg = () => mus() ? .5 * mvol() : 0;                 // مستوى الموسيقى (CFG.mv 0..1)
+  const soft = () => !(typeof CFG !== 'undefined' && CFG.soft === 0); // وضع راحة الودن
+  const engL = () => (typeof CFG !== 'undefined' && (CFG.eng === 0 || CFG.eng === 1 || CFG.eng === 2)) ? CFG.eng : 1;
+  let lpmF = null, pfF = null, actv = 0;
+  const act = () => (typeof CFG !== 'undefined' && (CFG.act === 0 || CFG.act === 1 || CFG.act === 2)) ? CFG.act : 2;
+  const AM = () => [.8, 1, 1.25][act()];                              // قوة المؤثرات
+  const heat = a => { actv = Math.min(1, actv + a) };                 // سخونة القتال: بتشغّل إيقاع الأكشن
 
   /* ---------- تهيئة (بعد أول لمسة) ---------- */
   function init() {
@@ -25,16 +33,19 @@
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try {
-      ac = new AC();
-      master = ac.createGain(); master.gain.value = vol();
+      try { ac = new AC({ latencyHint: 'balanced' }) } catch (e) { ac = new AC() }
+      master = ac.createGain(); master.gain.value = vol() * .8;
       // سلسلة الماستر: فلتر "كتم" مؤقت (بعد الانفجار/الإصابة) ← تشبّع خفيف (دسم وقوة) ← كومبريسور تقيل (لكمة) ← تعويض
       duckF = ac.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.Q.value = .5;
-      const sat = ac.createWaveShaper(), sc = new Float32Array(1024), th = Math.tanh(1.5);
-      for (let i = 0; i < 1024; i++) sc[i] = Math.tanh((i / 512 - 1) * 1.5) / th;
+      const sat = ac.createWaveShaper(), sc = new Float32Array(1024), th = Math.tanh(1.0);
+      for (let i = 0; i < 1024; i++) sc[i] = Math.tanh((i / 512 - 1) * 1.0) / th;
       sat.curve = sc;
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 10; comp.attack.value = .002; comp.release.value = .16;
-      const mk = ac.createGain(); mk.gain.value = 1.3;
-      master.connect(duckF); duckF.connect(sat); sat.connect(comp); comp.connect(mk); mk.connect(ac.destination);
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 24; comp.ratio.value = 4; comp.attack.value = .012; comp.release.value = .28;
+      // فلتر يشيل الدمدمة تحت 40Hz (بتتعب الودن وتشغّل الكومبريسور على الفاضي) + فلتر يهدّي الحدّة فوق 8.5kHz
+      const hpm = ac.createBiquadFilter(); hpm.type = 'highpass'; hpm.frequency.value = 40; hpm.Q.value = .7;
+      const lpm = ac.createBiquadFilter(); lpm.type = 'lowpass'; lpm.frequency.value = soft() ? 7200 : 11000; lpm.Q.value = .5; lpmF = lpm;
+      const mk = ac.createGain(); mk.gain.value = .85;
+      master.connect(duckF); duckF.connect(hpm); hpm.connect(sat); sat.connect(comp); comp.connect(lpm); lpm.connect(mk); mk.connect(ac.destination);
       noiseB = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       try { initReverb() } catch (e) { rev = null }
@@ -49,7 +60,7 @@
 
   /* ---------- صدى الأماكن المفتوحة (Convolver بنبضة متولّدة بالكود) ---------- */
   function initReverb() {
-    const sr = ac.sampleRate, len = Math.floor(sr * 1.7), b = ac.createBuffer(2, len, sr), at = Math.floor(sr * .012);
+    const sr = ac.sampleRate, len = Math.floor(sr * 1.0), b = ac.createBuffer(2, len, sr), at = Math.floor(sr * .012);
     for (let c = 0; c < 2; c++) {
       const d = b.getChannelData(c); let lp = 0;
       for (let i = 0; i < len; i++) {
@@ -59,7 +70,7 @@
       }
     }
     rev = ac.createConvolver(); rev.buffer = b;
-    const g = ac.createGain(); g.gain.value = .55; rev.connect(g); g.connect(master);
+    const g = ac.createGain(); g.gain.value = .4; rev.connect(g); g.connect(master);
   }
 
   /* ---------- لبنات الصوت ---------- */
@@ -79,12 +90,12 @@
   }
   // نغمة بتنزل في التردد (دوبّة/نبضة)
   function tone(t, dur, g, f0, f1, type, dest) {
-    const o = ac.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const o = ac.createOscillator(); o.type = type || 'sine'; o.frequency.setValueAtTime(Math.max(38, f0), t); o.frequency.exponentialRampToValueAtTime(Math.max(38, f1), t + dur);
     const e = ac.createGain(); e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(.0008, t + dur);
     o.connect(e); e.connect(dest); o.start(t); o.stop(t + dur + .02);
   }
   // حدّ أقصى للأصوات المتزامنة (حماية للموبايلات الضعيفة)
-  function budget(n) { const now = ac.currentTime; if (now - vt > .12) { vt = now; voices = 0 } return ++voices <= n }
+  function budget(n) { const now = ac.currentTime; if (now - vt > .12) { vt = now; voices = 0 } return ++voices <= Math.max(2, n - 2) }
   // اتجاه ومسافة مصدر الصوت بالنسبة للاعب
   function relPan(x, z) {
     const dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz) || 1;
@@ -96,7 +107,7 @@
   }
   function musDuck(a, rec) {               // الموسيقى بتنزل وقت الأكشن وترجع
     if (!musG || !mus()) return; const T = ac.currentTime;
-    musG.gain.cancelScheduledValues(T); musG.gain.setTargetAtTime(.5 * a, T, .02); musG.gain.setTargetAtTime(.5, T + .22, rec);
+    musG.gain.cancelScheduledValues(T); musG.gain.setTargetAtTime(mg() * a, T, .02); musG.gain.setTargetAtTime(mg(), T + .22, rec);
   }
   const delayOf = d => Math.min(.55, d / 340);        // سرعة الصوت: الطلقة البعيدة بتوصل متأخرة
 
@@ -114,15 +125,17 @@
     /* 9 رشاش العربية */ { n: .14, g: .7, lp: 3100, t0: 110, t1: 40, tg: .75, tail: .12, wet: .4, pn: 480, cr: .95, sb: .65 },
   ];
   function gun(i, v, pan, far, dly) {       // far: 0 قريب .. 1 بعيد (بيقفل الفلتر ويشيل الدوبّة)
-    const p = GUN[i] || GUN[0], t = ac.currentTime + (dly || 0), d = out(pan, p.wet * (.45 + .55 * far)), lp = p.lp * (1 - .7 * far), near = 1 - far;
+    const p = GUN[i] || GUN[0], t = ac.currentTime + (dly || 0), d = out(pan, p.wet * .6 * (.45 + .55 * far)), lp = p.lp * (1 - .7 * far), near = 1 - far;
     const jit = R(.93, 1.07), cr = p.cr || 1, pn = p.pn || 600, sb = p.sb || .4;
-    v *= R(.93, 1.06);
-    noise(t, .007, p.g * v * 1.4 * cr, 'highpass', 3600, 0, .5, d);                                // نقرة الانفجار الأولى
-    noise(t, .02 + p.n * .1, p.g * v * cr, 'highpass', 2200 * jit, 0, .6, d);                      // طقّة (الانكسار)
+    v *= R(.93, 1.06) * (soft() ? .9 : 1) * AM();
+    noise(t, .007, p.g * v * .8 * cr, 'highpass', 3000, 0, .5, d);
+    noise(t, .03, p.g * v * .5 * cr * near, 'bandpass', 1900 * jit, 0, 1.1, d);                    // طقّة الضرب (من غير حدّة)                                // نقرة الانفجار الأولى
+    noise(t, .02 + p.n * .1, p.g * v * .6 * cr, 'bandpass', 2200 * jit, 0, .6, d);                      // طقّة (الانكسار)
     noise(t, p.n * .9, p.g * v * .95, 'bandpass', pn * jit, pn * .3, .9, d);                      // لكمة الجسم (وسط)
     noise(t, p.n, p.g * v * .7, 'lowpass', lp * jit, p.sweep ? lp * .1 : lp * .22, .5, d);         // الدوي
-    if (far < .7) {
-      tone(t, .2, p.tg * v * near * 1.25, p.t0 * jit, p.t1, 'sine', d);                           // دوبّة الضغط (بتخبط في الصدر)
+    if (far < .5) {
+      tone(t, .2, p.tg * v * near * 1.25, p.t0 * jit, p.t1, 'sine', d);
+      tone(t, .09, p.tg * v * near * .55, 230, 90, 'triangle', d);                                // لكمة                           // دوبّة الضغط (بتخبط في الصدر)
       tone(t, .07, p.tg * v * near * .5, p.t0 * 2.4, p.t1 * 2, 'triangle', d);
       tone(t, .13, sb * v * near, p.t0 * .65, Math.max(20, p.t1 * .6), 'sine', d);                 // ساب واطي تقيل
     }
@@ -139,8 +152,8 @@
   function clack(t, f, g) { noise(t, .035, g, 'bandpass', f, 0, 4, master); tone(t, .05, g * .6, 300, 120, 'square', master) }
   function zap() {                          // مدفع تسلا: طقّة كهربا + صفير نازل
     const t = ac.currentTime;
-    tone(t, .22, .5, 2400, 260, 'sawtooth', master); tone(t, .12, .3, 180, 60, 'square', master);
-    noise(t, .18, .45, 'highpass', 3000, 6000, .8, master); tone(t + .05, .15, .25, 1400, 200, 'sawtooth', master);
+    tone(t, .22, .22, 1800, 260, 'triangle', master); tone(t, .12, .2, 180, 60, 'sine', master);
+    noise(t, .18, .2, 'bandpass', 2500, 4000, .8, master); tone(t + .05, .15, .12, 1200, 200, 'triangle', master);
   }
   function whoom() {                        // قاذف الجاذبية: دوّة واطية + شفط
     const t = ac.currentTime;
@@ -158,17 +171,17 @@
      ===================================================================== */
   const GT = [5, 9, 13, 18];                   // أقصى سرعة (وحدة/ث) لكل ترس
   const IDLE = 850, REDL = 5200, UP = 4700, DOWN = 1800;
-  const MAXV = 3;                              // أقصى عدد أصوات محركات متزامنة
+  const MAXV = 2;                              // أقصى عدد أصوات محركات متزامنة
   let engWave = null, satCurve = null, fireT = 0, pvm = 0;
   const CS = new WeakMap();                    // حالة كل عربية
 
   function initCar() {
-    const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+    const N = 26, re = new Float32Array(N), im = new Float32Array(N);
     // نبضة الاحتراق: هارمونيات مع تركيز حوالين الرابعة (جسم المحرك) وقوة أكبر للزوجية
     for (let k = 1; k < N; k++) im[k] = (k % 2 ? .8 : 1) * Math.pow(k, -.9) * (1 + .7 * Math.exp(-((k - 4) * (k - 4)) / 8));
     engWave = ac.createPeriodicWave(re, im);
     satCurve = new Float32Array(1024);
-    for (let i = 0; i < 1024; i++) satCurve[i] = Math.tanh((i / 512 - 1) * 2.2);
+    for (let i = 0; i < 1024; i++) satCurve[i] = Math.tanh((i / 512 - 1) * 1.3);
   }
   function nsrc(dest, type, f, q, g) {         // مصدر ضوضاء دايم بفلتر وكسب
     const s = ac.createBufferSource(); s.buffer = noiseB; s.loop = true;
@@ -201,7 +214,7 @@
     const road = nsrc(vg, 'bandpass', 600, .8, 0);
     // صرير فرامل
     const sq = ac.createOscillator(), sq2 = ac.createOscillator(), sqf = ac.createBiquadFilter(), sqg = ac.createGain();
-    sq.type = 'sawtooth'; sq2.type = 'triangle'; sq.frequency.value = 1750; sq2.frequency.value = 2310; sqf.type = 'bandpass'; sqf.frequency.value = 1950; sqf.Q.value = 5; sqg.gain.value = 0;
+    sq.type = 'triangle'; sq2.type = 'sine'; sq.frequency.value = 1750; sq2.frequency.value = 2310; sqf.type = 'bandpass'; sqf.frequency.value = 1950; sqf.Q.value = 5; sqg.gain.value = 0;
     sq.connect(sqf); sq2.connect(sqf); sqf.connect(sqg); sqg.connect(vg); sq.start(); sq2.start();
     [o1, o2, o3].forEach(o => o.start());
     if (pn) { vg.connect(pn); pn.connect(master) } else vg.connect(master);
@@ -218,21 +231,24 @@
       V.src.forEach(s => { try { s.stop(T + 1.1) } catch (e) { } });
     } catch (e) { }
   }
-  function updEngine(V, p) {                   // p: f0 تردد الاحتراق، rn RPM مطبّع 0..1، ld حمل 0..1، vol، pan، lps فلتر، rd طريق، sq صرير، rough خشونة، dop
+  function updEngine(V, p) {
+    const C = V.cc || (V.cc = new Map());
+    const _stc = AudioParam.prototype.setTargetAtTime;
+    const set = (prm, v, T, tc) => { const l = C.get(prm); if (l !== undefined && Math.abs(l - v) <= Math.abs(l) * .015 + .0004) return; C.set(prm, v); _stc.call(prm, v, T, tc) };                   // p: f0 تردد الاحتراق، rn RPM مطبّع 0..1، ld حمل 0..1، vol، pan، lps فلتر، rd طريق، sq صرير، rough خشونة، dop
     const T = ac.currentTime, f = p.f0 * p.dop;
-    V.o1.frequency.setTargetAtTime(f, T, .045); V.o2.frequency.setTargetAtTime(f * 1.007, T, .045); V.o3.frequency.setTargetAtTime(f * .5, T, .045);
-    V.am.frequency.setTargetAtTime(f, T, .045);
-    V.lp.frequency.setTargetAtTime((380 + p.rn * 1600 + p.ld * 1100) * p.lps, T, .07);
-    V.pre.gain.setTargetAtTime(1 + p.ld * 2.4 + p.rn * .6, T, .07);
-    V.vg.gain.setTargetAtTime(p.vol, T, .05);
-    V.chug.g.gain.setTargetAtTime(.15 + .5 * (1 - p.rn) * (.5 + .5 * p.ld), T, .08);
-    V.mech.g.gain.setTargetAtTime((.015 + .1 * p.rn) * (.4 + .6 * p.ld), T, .08);
-    V.mech.f.frequency.setTargetAtTime(1000 + p.rn * 1800, T, .1);
-    V.lg.gain.setTargetAtTime((2 + 16 * (1 - p.rn)) * p.rough, T, .1);
-    V.road.g.gain.setTargetAtTime(p.rd * .12, T, .08); V.road.f.frequency.setTargetAtTime(380 + p.rd * 900, T, .1);
-    V.sqg.gain.setTargetAtTime(p.sq * .14, T, .05);
-    V.sqf.frequency.setTargetAtTime(1800 + p.sq * 500, T, .08);
-    if (V.pn) V.pn.pan.setTargetAtTime(clamp(p.pan, -1, 1), T, .05);
+    set(V.o1.frequency, f, T, .045); set(V.o2.frequency, f * 1.007, T, .045); set(V.o3.frequency, f * .5, T, .045);
+    set(V.am.frequency, f, T, .045);
+    set(V.lp.frequency, (320 + p.rn * 1000 + p.ld * 600) * p.lps, T, .09);
+    set(V.pre.gain, 1 + p.ld * 1.1 + p.rn * .3, T, .09);
+    set(V.vg.gain, p.vol, T, .05);
+    set(V.chug.g.gain, .15 + .5 * (1 - p.rn) * (.5 + .5 * p.ld), T, .08);
+    set(V.mech.g.gain, (.01 + .05 * p.rn) * (.4 + .6 * p.ld), T, .1);
+    set(V.mech.f.frequency, 1000 + p.rn * 1800, T, .1);
+    set(V.lg.gain, (2 + 16 * (1 - p.rn)) * p.rough, T, .1);
+    set(V.road.g.gain, p.rd * .07, T, .1); set(V.road.f.frequency, 380 + p.rd * 900, T, .1);
+    set(V.sqg.gain, p.sq * .05, T, .05);
+    set(V.sqf.frequency, 1800 + p.sq * 500, T, .08);
+    if (V.pn) set(V.pn.pan, clamp(p.pan, -1, 1), T, .08);
   }
   function rpmAt(g, a) { return IDLE + (REDL - IDLE) * Math.min(1.08, a / GT[g]) }
 
@@ -297,7 +313,7 @@
     cand.forEach((c, idx) => {
       const { v, S, d, mine } = c, drv = mine || v.dr === 'bot';
       let sp = drv ? (+v.sp || 0) : S.spp, a = Math.abs(sp);
-      const want = idx < MAXV && (mine || d < 110);
+      const want = engL() > 0 && idx < MAXV && (mine || d < (S.V ? 120 : 90));
       // ----- محاكاة السرعة/الترس/RPM (بتشتغل حتى لو الصوت بعيد عشان الحالة تفضل متّسقة) -----
       const la = Math.abs(S.lsp), acc = (a - la) / dt;
       let ld = acc > 1.2 ? 1 : acc < -3 ? 0 : a > 12 ? .55 : a < .3 ? .15 : .35;
@@ -325,14 +341,14 @@
       let fresh = 0; if (!S.V) { S.V = mkEngine(); fresh = 1 }
       S.ut = (S.ut || 0) + dt;
       S.dbg = { g: S.g, rpm: Math.round(S.rpm), f0: +(S.rpm / 20).toFixed(1), load: +S.load.toFixed(2), sp: +a.toFixed(1), sq: +sq.toFixed(2) }; API._dbg = S.dbg;
-      if (!fresh && S.ut < .033) return;                       // تحديث الصوت ~30 مرة في الثانية كفاية (يخفّف الحمل)
+      if (!fresh && S.ut < .055) return;                       // تحديث الصوت ~30 مرة في الثانية كفاية (يخفّف الحمل)
       S.ut = 0;
       const rn = clamp((S.rpm - IDLE) / (REDL - IDLE), 0, 1), r = mine ? { pan: 0 } : relPan(v.x, v.z);
       const dist = mine ? 1 : 1 / (1 + d / 16), ramp = T < S.startT ? 0 : clamp((T - S.startT) / .25, 0, 1);
       const cut = S.cut > 0 ? .55 : 1, mis = S.mis > 0 ? .35 : 1;
       updEngine(S.V, {
         f0: Math.max(14, S.rpm / 20), rn, ld: S.load, dop,
-        vol: .27 * dist * ramp * (.38 + .62 * S.load) * cut * mis * (idx == 0 ? 1 : .85),
+        vol: .2 * (engL() == 1 ? .6 : 1) * dist * ramp * (.38 + .62 * S.load) * cut * mis * (idx == 0 ? 1 : .85),
         pan: r.pan * .9, lps: mine ? 1 : 1 - .65 * Math.min(1, d / 90),
         rd: Math.pow(Math.min(1, a / 14), 1.2) * dist * ramp, sq: sq * dist * ramp, rough: v.hp < .6 ? 2.6 : 1
       });
@@ -340,7 +356,7 @@
     // فرقعة نار على العربيات المدمّرة القريبة
     fireT -= dt;
     if (run && fireT <= 0) {
-      fireT = R(.05, .15); let best = null, bd = 45;
+      fireT = R(.12, .3); let best = null, bd = 45;
       for (const v of VEH) if (v.dead) { const q = Math.hypot(v.x - pos.x, v.z - pos.z); if (q < bd) { bd = q; best = v } }
       if (best && budget(5)) {
         const r = relPan(best.x, best.z), g = .45 / (1 + r.d / 9), dd = out(r.pan * .8);
@@ -353,7 +369,7 @@
   const API = {
     /* طلقة اللاعب أو رشاش العربية */
     shot(i) {
-      if (!ok()) return; if (i === 6) return zap(); if (i === 7) return whoom(); gun(i, 1, 0, 0);
+      if (!ok()) return; if (i === 6) return zap(); if (i === 7) return whoom(); gun(i, 1, 0, 0); heat(.1);
       const t = ac.currentTime; musDuck(i === 1 || i === 3 || i === 8 ? .35 : .6, .35);
       if (i === 5) { noise(t + .03, .9, .4, 'bandpass', 500, 2600, 1.1, master); tone(t, .5, .35, 160, 60, 'sawtooth', master) }
       if (i <= 4 && (i == 1 || i == 2 || i == 3 || Math.random() < .55)) brass(R(.22, .34));                                                              // الفارغة
@@ -363,43 +379,45 @@
     /* طلقة بوت/زميل — بتتأثر بالمسافة */
     foeShot(x, z) {
       if (!ok() || !budget(5)) return;
+      const nw = ac.currentTime; if (nw - (API._fs || 0) < .07) return; API._fs = nw;
       const r = relPan(x, z), g = 1 / (1 + r.d / 14);
       if (g < .05) return;
       gun(Math.random() < .7 ? 0 : 4, .75 * g + .05, r.pan * .9, Math.min(1, r.d / 70), delayOf(r.d));
-      if (r.d < 38 && Math.random() < .3) whiz(r.pan * .9, delayOf(r.d) * .4);
+      if (r.d < 40) heat(.04);
+      if (r.d < 38 && Math.random() < (act() == 2 ? .5 : .3)) whiz(r.pan * .9, delayOf(r.d) * .4);
     },
     /* إصابة عدو: نقرة + خبطة (والهيدشوت رنين معدني حاد) */
     hit(head) {
       if (!ok()) return; const t = ac.currentTime;
-      tone(t, .05, .4, head ? 3200 : 2100, head ? 2800 : 1600, 'square', master);
-      tone(t, .09, .55, head ? 230 : 160, 70, 'sine', master); noise(t, .03, .3, 'bandpass', head ? 4200 : 2600, 0, 2, master);
-      if (head) { tone(t + .03, .22, .26, 3900, 3700, 'sine', master); tone(t + .03, .2, .14, 5600, 5300, 'sine', master); noise(t + .01, .05, .2, 'highpass', 5000, 0, .6, master) }
+      tone(t, .05, .16, head ? 2400 : 1700, head ? 2100 : 1400, 'triangle', master);
+      heat(.12); tone(t, .09, .55 * AM(), head ? 230 : 160, 70, 'sine', master); noise(t, .03, .3, 'bandpass', head ? 4200 : 2600, 0, 2, master);
+      if (head) { tone(t + .03, .16, .1, 2800, 2700, 'sine', master) }
     },
     /* قتل: خبطة تقيلة + نزول ساب + نغمة نجاح */
     kill() {
       if (!ok()) return; const t = ac.currentTime;
-      tone(t, .36, .75, 190, 34, 'sine', master); noise(t, .12, .4, 'lowpass', 1800, 300, .7, master); noise(t, .02, .4, 'highpass', 3000, 0, .6, master);
+      heat(.3); tone(t, .36, .75 * AM(), 190, 45, 'sine', master); noise(t, .12, .4, 'lowpass', 1800, 300, .7, master); noise(t, .02, .4, 'highpass', 3000, 0, .6, master);
       tone(t, .16, .45, 220, 90, 'triangle', master); tone(t + .06, .24, .24, 1320, 1320, 'sine', master); tone(t + .12, .34, .22, 1760, 1760, 'sine', master);
     },
     /* اللاعب اتصاب: خبطة في الجسم + أنّة + كتم لحظي */
     hurt() {
       if (!ok() || !budget(3)) return; const t = ac.currentTime;
-      tone(t, .28, .8, 140, 40, 'sine', master); noise(t, .14, .4, 'lowpass', 1400, 350, .6, master); noise(t, .02, .3, 'highpass', 2000, 0, .6, master);
+      heat(.25); tone(t, .28, .8 * AM(), 140, 50, 'sine', master); noise(t, .14, .4, 'lowpass', 1400, 350, .6, master); noise(t, .02, .3, 'highpass', 2000, 0, .6, master);
       grunt(t + .02, .24); duck(1500, .3); musDuck(.4, .5);
     },
     /* نبض قلب لما الصحة تقل */
-    beat() { if (!ok()) return; const t = ac.currentTime; tone(t, .12, .5, 62, 40, 'sine', master); tone(t + .17, .1, .35, 55, 38, 'sine', master) },
+    beat() { if (!ok()) return; const t = ac.currentTime; tone(t, .12, .22, 70, 48, 'sine', master); tone(t + .17, .1, .15, 62, 46, 'sine', master) },
     /* انفجار: x,z مكانه — ضغط تقيل + رعد + حطام، ولو قريب كتم لحظي ورنين */
     boom(x, z) {
-      if (!ok()) return; const r = relPan(x, z), g = Math.max(.14, 1 / (1 + r.d / 25)), far = Math.min(1, r.d / 90), t = ac.currentTime + delayOf(r.d) * .8, d = out(r.pan * .8, .5 + .3 * far);
-      noise(t, 1.3, 1 * g, 'lowpass', 2600 * (1 - .6 * far), 80, .6, d);                            // جسم الانفجار
+      if (!ok()) return; const r = relPan(x, z), g = Math.max(.14, 1 / (1 + r.d / 25)) * AM(), far = Math.min(1, r.d / 90), t = ac.currentTime + delayOf(r.d) * .8, d = out(r.pan * .8, .5 + .3 * far);
+      heat(.4); noise(t, 1.3, 1 * g, 'lowpass', 2600 * (1 - .6 * far), 80, .6, d);                            // جسم الانفجار
       noise(t, .08, .85 * g, 'highpass', 1500, 0, .5, d);                                            // الفرقعة الأولى
       noise(t, .35, .7 * g, 'bandpass', 600, 150, .9, d);                                            // موجة الضغط
-      tone(t, 1.1, 1.15 * g, 68, 18, 'sine', d); tone(t, .5, .8 * g, 120, 30, 'sine', d);            // الدوّة الواطية (ساب)
+      tone(t, 1.0, .6 * g, 75, 42, 'sine', d); tone(t, .5, .45 * g, 120, 45, 'sine', d);            // الدوّة الواطية (ساب)
       noise(t + .12, 2, .42 * g, 'lowpass', 520, 60, .5, d);                                         // الرعد المتأخر
       for (let i = 0; i < 9; i++) noise(t + R(.15, 1.5), R(.01, .04), .24 * g, 'highpass', R(1800, 4800), 0, .7, d);   // حطام بيتساقط
       if (r.d < 26) { duck(Math.max(500, 300 + r.d * 60), .55 + (26 - r.d) * .03); musDuck(.2, .9) }
-      if (r.d < 14) tone(t + .05, 1.6, .04, 4300, 4300, 'sine', master);                             // رنين الودن لو قريب
+      /* رنين الودن اتشال: كان سبب صداع */                             // رنين الودن لو قريب
     },
     /* رمي قنبلة */
     pin() { if (!ok()) return; const t = ac.currentTime; noise(t, .03, .4, 'bandpass', 3400, 0, 4, master); noise(t + .12, .04, .35, 'bandpass', 2200, 0, 4, master); tone(t + .12, .05, .2, 700, 400, 'square', master) },
@@ -461,8 +479,9 @@
     thud(x, z) { thud(x, z) },
     door() { door() },
     /* تحديث الصوت الرئيسي لما اللاعب يغيّر الإعدادات */
-    setVol() { if (master) master.gain.value = vol(); API.setMusic() },
-    setMusic() { if (musG) musG.gain.setTargetAtTime(mus() ? .5 : 0, ac.currentTime, .3) },
+    setVol() { if (master) master.gain.value = vol() * .8; API.setMusic() },
+    setMusic() { if (musG) musG.gain.setTargetAtTime(mg(), ac.currentTime, .3) },
+    setSoft() { if (lpmF) lpmF.frequency.setTargetAtTime(soft() ? 7200 : 11000, ac.currentTime, .1) },
 
     /* كل فريم: خطوات + نبض + العربيات (محرك/إطارات/صرير/نار) */
     tick(dt) {
@@ -475,6 +494,8 @@
         if (m < 3 && (typeof jmpY == 'undefined' || jmpY <= .05)) { API._ds = (API._ds || 0) + m; const need = (typeof crh !== 'undefined' && crh) ? 1.6 : 2.2; if (API._ds > need) { API._ds = 0; API.step(!(typeof crh !== 'undefined' && crh)) } }
       }
       API._px = pos.x; API._pz = pos.z;
+      actv = Math.max(0, actv - dt * .14);
+      if (pfF && (API._pt = (API._pt || 0) - dt) <= 0) { API._pt = .12; pfF.frequency.setTargetAtTime(900 + actv * 1500, ac.currentTime, .15) }
       if (run && typeof hp !== 'undefined' && hp < 35 && hp > 0) { API._hb = (API._hb || 0) - dt; if (API._hb <= 0) { API._hb = .95; API.beat() } }
       try { cars(dt) } catch (e) { }
     },
@@ -490,11 +511,18 @@
     const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .07; lg.gain.value = .03; lfo.connect(lg); lg.connect(g.gain); lfo.start();
     s.connect(f); f.connect(g); g.connect(master); s.start();
     // موسيقى
-    musG = ac.createGain(); musG.gain.value = mus() ? .5 : 0; musG.connect(master);
-    const pf = ac.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 900; pf.connect(musG);
+    musG = ac.createGain(); musG.gain.value = mg(); musG.connect(master);
+    const pf = ac.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 900; pf.connect(musG); pfF = pf;
     const CH = [[110, 164.8, 220, 261.6], [87.3, 130.8, 174.6, 220], [130.8, 196, 261.6, 329.6], [98, 146.8, 196, 246.9]];
     const voicesO = [0, 1, 2, 3].map(i => { const o = ac.createOscillator(), og = ac.createGain(); o.type = i ? 'triangle' : 'sine'; og.gain.value = i ? .02 : .05; o.frequency.value = CH[0][i]; o.connect(og); og.connect(pf); o.start(); return o });
-    let k = 0;
+    let k = 0, beat = 0;
+    // إيقاع الأكشن: كيك + بَم واطي بيشتغل لما القتال يسخن، وبيهدى لوحده
+    setInterval(() => {
+      if (!ac || ac.state !== 'running' || !mus() || act() === 0 || actv < .22) return;
+      const T = ac.currentTime, a = actv * (act() == 2 ? 1 : .7); beat = (beat + 1) % 4;
+      tone(T, .17, .34 * a, 105, 46, 'sine', musG); noise(T, .012, .1 * a, 'lowpass', 1800, 0, .5, musG);
+      if (beat == 2 && a > .45) { tone(T + .24, .1, .2 * a, 90, 50, 'sine', musG) }
+    }, 250);
     setInterval(() => { if (!ac || ac.state !== 'running') return; k = (k + 1) % 4; voicesO.forEach((o, i) => o.frequency.setTargetAtTime(CH[k][i], ac.currentTime, 1.6)) }, 8000);
   }
 

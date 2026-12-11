@@ -24,7 +24,7 @@ const CFG = (function () {
     const mem = navigator.deviceMemory || 4, cr = navigator.hardwareConcurrency || 4;
     return mem <= 3 || cr <= 4 ? "low" : "med";
   }
-  const c = { sens: 1, zs: 1, aim: 1, lh: 0, fj: 0, diff: "normal", q: "auto", vol: 0.8, mus: 1 };   // zs = حساسية التقريب · aim = مساعدة التصويب (0 مقفول، 1 خفيفة، 2 قوية)
+  const c = { sens: 1, zs: 1, aim: 1, lh: 0, fj: 0, diff: "normal", q: "auto", vol: 0.8, mus: 1, mv: 0.7, eng: 1, soft: 1, act: 2 };   // zs = حساسية التقريب · aim = مساعدة التصويب (0 مقفول، 1 خفيفة، 2 قوية)
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || "{}");
     if (typeof s.sens === "number" && s.sens >= 0.4 && s.sens <= 2.5) c.sens = s.sens;
@@ -34,6 +34,10 @@ const CFG = (function () {
     if (s.fj) c.fj = 1;
     if (typeof s.vol === "number" && s.vol >= 0 && s.vol <= 1) c.vol = s.vol;
     if (s.mus === 0) c.mus = 0;
+    if (typeof s.mv === "number" && s.mv >= 0 && s.mv <= 1) c.mv = s.mv;
+    if (s.eng === 0 || s.eng === 1 || s.eng === 2) c.eng = s.eng;
+    if (s.soft === 0) c.soft = 0;
+    if (s.act === 0 || s.act === 1 || s.act === 2) c.act = s.act;
     if (DIFF[s.diff]) c.diff = s.diff;
     if (QS.indexOf(s.q) >= 0) c.q = s.q;
   } catch (e) {}
@@ -48,6 +52,10 @@ const CFG = (function () {
     get fj() { return c.fj; },
     get vol() { return c.vol; },
     get mus() { return c.mus; },
+    get mv() { return c.mv; },
+    get eng() { return c.eng; },
+    get soft() { return c.soft; },
+    get act() { return c.act; },
     get df() { return DIFF[c.diff]; },
     get diff() { return c.diff; },
     get q() { return c.q; },
@@ -118,6 +126,10 @@ const Prog = (function () {
     $("cfg-vol-v").textContent = Math.round(CFG.vol * 100) + "%";
     $("cfg-mus").classList.toggle("on", !!CFG.mus);
     $("cfg-mus").textContent = CFG.mus ? "شغّالة" : "مقفولة";
+    if ($("cfg-mv")) { $("cfg-mv").value = CFG.mv; $("cfg-mv-v").textContent = Math.round(CFG.mv * 100) + "%" }
+    document.querySelectorAll("#cfg-eng [data-e]").forEach((b) => b.classList.toggle("on", +b.dataset.e === CFG.eng));
+    document.querySelectorAll("#cfg-act [data-k]").forEach((b) => b.classList.toggle("on", +b.dataset.k === CFG.act));
+    if ($("cfg-soft")) { $("cfg-soft").classList.toggle("on", !!CFG.soft); $("cfg-soft").textContent = CFG.soft ? "شغّال: أصوات أهدى وأنعم" : "مقفول: صوت كامل" }
     $("cfg-fj").classList.toggle("on", !!CFG.fj);
     $("cfg-fj").textContent = CFG.fj ? "ثابتة: ظاهرة دايماً في مكان واحد" : "متحركة: بتظهر مكان ما تلمس";
     $("cfg-lh").classList.toggle("on", !!CFG.lh);
@@ -141,6 +153,10 @@ const Prog = (function () {
   document.querySelectorAll("#cfg-aim [data-a]").forEach((b) => b.addEventListener("click", () => { CFG.set("aim", +b.dataset.a); render(); }));
   $("cfg-vol").addEventListener("input", (e) => { CFG.set("vol", Math.round(+e.target.value * 20) / 20); if (window.SFX) SFX.setVol(); render(); });
   $("cfg-mus").addEventListener("click", () => { CFG.set("mus", CFG.mus ? 0 : 1); if (window.SFX) SFX.setMusic(); render(); });
+  if ($("cfg-mv")) $("cfg-mv").addEventListener("input", (e) => { CFG.set("mv", Math.round(+e.target.value * 20) / 20); if (window.SFX) SFX.setMusic(); render(); });
+  document.querySelectorAll("#cfg-eng [data-e]").forEach((b) => b.addEventListener("click", () => { CFG.set("eng", +b.dataset.e); render(); }));
+  document.querySelectorAll("#cfg-act [data-k]").forEach((b) => b.addEventListener("click", () => { CFG.set("act", +b.dataset.k); render(); }));
+  if ($("cfg-soft")) $("cfg-soft").addEventListener("click", () => { CFG.set("soft", CFG.soft ? 0 : 1); if (window.SFX) SFX.setSoft(); render(); });
   $("cfg-fj").addEventListener("click", () => { CFG.set("fj", CFG.fj ? 0 : 1); render(); });
   $("cfg-lh").addEventListener("click", () => { CFG.set("lh", CFG.lh ? 0 : 1); render(); });
   document.querySelectorAll("#cfg-diff [data-d]").forEach((b) => b.addEventListener("click", () => { CFG.set("diff", b.dataset.d); render(); }));
