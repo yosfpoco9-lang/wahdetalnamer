@@ -1,11 +1,21 @@
 /* sfx.js — الصوت: كله متولّد بـ WebAudio (من غير ملفات صوت)، فمفيش تحميل ولا حجم زيادة.
    بيتحمّل بعد game.js. أي استدعاء قبل أول لمسة من اللاعب بيتجاهل (المتصفح بيمنع الصوت قبل التفاعل).
-   الأصوات الموضعية (طلقات البوتات، الانفجارات) بتتظبط حسب المسافة واتجاه اللاعب (pan يمين/شمال + فلتر للبعيد).
-   الإعدادات: CFG.vol (0..1) و CFG.mus (موسيقى الخلفية شغالة/لأ). */
+   الأصوات الموضعية (طلقات البوتات، الانفجارات، العربيات) بتتظبط حسب المسافة واتجاه اللاعب
+   (pan يمين/شمال + فلتر للبعيد + تأخير سرعة الصوت + صدى للخارج).
+   الإعدادات: CFG.vol (0..1) و CFG.mus (موسيقى الخلفية شغالة/لأ).
+
+   العربية (محاكاة محرك حقيقية):
+   • كل عربية فيها سواق (أنت / بوت / لاعب أونلاين) ليها صوت محرك موضعي خاص بيها (لحد 3 أصوات متزامنة).
+   • المحرك 6 سلندر: تردد الاحتراق = RPM/20، موجة غنية بالهارمونيات + طبقة متفاوتة شوية (خشونة) + طقطقة ميكانيكية + عادم.
+   • علبة تروس 4 سرعات: الـRPM بيطلع مع السرعة وبينزل عند تبديل الترس مع قطع بسيط في الكسب.
+   • الحمل (دعس/رفع) بيفتّح الفلتر ويزوّد التشويه؛ ولو العربية متضررة المحرك بيتهزّ ويتقطّع.
+   • صوت إطارات/طريق مع السرعة، وصرير الفرامل في اللفّات الحادة، وسلف (ستارتر) عند الركوب، وباب، وخبطة معدن،
+     ودوبلر للعربيات اللي بتعدّي جنبك، وفرقعة نار على العربية المدمّرة. */
 (function () {
   'use strict';
-  let ac = null, master = null, musG = null, noiseB = null, started = false, voices = 0, vt = 0;
+  let ac = null, master = null, duckF = null, musG = null, noiseB = null, rev = null, started = false, voices = 0, vt = 0;
   const R = (a, b) => a + Math.random() * (b - a);
+  const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const vol = () => (typeof CFG !== 'undefined' && typeof CFG.vol === 'number') ? CFG.vol : .8;
   const mus = () => !(typeof CFG !== 'undefined' && CFG.mus === 0);
 
@@ -17,10 +27,18 @@
     try {
       ac = new AC();
       master = ac.createGain(); master.gain.value = vol();
-      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;     // عشان الانفجار والطلق ما يعمّلوش تشويه
-      master.connect(comp); comp.connect(ac.destination);
+      // سلسلة الماستر: فلتر "كتم" مؤقت (بعد الانفجار/الإصابة) ← تشبّع خفيف (دسم وقوة) ← كومبريسور تقيل (لكمة) ← تعويض
+      duckF = ac.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.Q.value = .5;
+      const sat = ac.createWaveShaper(), sc = new Float32Array(1024), th = Math.tanh(1.5);
+      for (let i = 0; i < 1024; i++) sc[i] = Math.tanh((i / 512 - 1) * 1.5) / th;
+      sat.curve = sc;
+      const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 10; comp.attack.value = .002; comp.release.value = .16;
+      const mk = ac.createGain(); mk.gain.value = 1.3;
+      master.connect(duckF); duckF.connect(sat); sat.connect(comp); comp.connect(mk); mk.connect(ac.destination);
       noiseB = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      try { initReverb() } catch (e) { rev = null }
+      try { initCar() } catch (e) { engWave = null }
       startAmbient();
     } catch (e) { ac = null }
     return ac;
@@ -29,11 +47,28 @@
   ['pointerdown', 'touchstart', 'keydown', 'mousedown'].forEach(n => addEventListener(n, () => { if (!started) started = true; init() }, { passive: true }));
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume() });
 
+  /* ---------- صدى الأماكن المفتوحة (Convolver بنبضة متولّدة بالكود) ---------- */
+  function initReverb() {
+    const sr = ac.sampleRate, len = Math.floor(sr * 1.7), b = ac.createBuffer(2, len, sr), at = Math.floor(sr * .012);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c); let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        lp += (Math.random() * 2 - 1 - lp) * (.6 - .5 * t);          // الذيل بيبقى أغمق مع الوقت
+        d[i] = lp * Math.pow(1 - t, 3.4) * (i < at ? i / at : 1);
+      }
+    }
+    rev = ac.createConvolver(); rev.buffer = b;
+    const g = ac.createGain(); g.gain.value = .55; rev.connect(g); g.connect(master);
+  }
+
   /* ---------- لبنات الصوت ---------- */
-  function out(pan, extra) {            // نقطة خروج: pan اختياري
-    let node = master;
-    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); p.connect(master); node = p }
-    return node;
+  function out(pan, wet) {               // نقطة خروج: pan اختياري + wet = كمية الصدى (0..1)
+    const g = ac.createGain();
+    if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); g.connect(p); p.connect(master) }
+    else g.connect(master);
+    if (wet && rev) { const w = ac.createGain(); w.gain.value = wet; g.connect(w); w.connect(rev) }
+    return g;
   }
   // فرقعة ضوضاء بفلتر وغلاف
   function noise(t, dur, g, type, f0, f1, q, dest) {
@@ -50,28 +85,58 @@
   }
   // حدّ أقصى للأصوات المتزامنة (حماية للموبايلات الضعيفة)
   function budget(n) { const now = ac.currentTime; if (now - vt > .12) { vt = now; voices = 0 } return ++voices <= n }
-
-  /* ---------- أصوات الأسلحة: [مدة الضوضاء، كسب، فلتر، تردد الدوبّة العالي، الواطي، كسب الدوبّة، ذيل] ---------- */
-  const GUN = [
-    /* 0 رشاش   */ { n: .10, g: .55, lp: 4200, t0: 150, t1: 55, tg: .5, tail: 0 },
-    /* 1 قناصة  */ { n: .30, g: .8, lp: 3000, t0: 95, t1: 32, tg: .9, tail: .55 },
-    /* 2 مسدس   */ { n: .075, g: .5, lp: 5200, t0: 190, t1: 80, tg: .4, tail: .15 },
-    /* 3 شوزن   */ { n: .24, g: .85, lp: 2300, t0: 100, t1: 38, tg: .85, tail: .25 },
-    /* 4 خفيف   */ { n: .08, g: .5, lp: 3600, t0: 125, t1: 50, tg: .55, tail: 0 },
-    /* 5 صاروخ  */ { n: .55, g: .55, lp: 1800, t0: 85, t1: 30, tg: .7, tail: .4, sweep: 1 },
-    /* 6 تسلا (بيتعمل بـ zap) */ { n: .12, g: .5, lp: 6000, t0: 200, t1: 90, tg: .4, tail: 0 },
-    /* 7 جاذبية (بيتعمل بـ whoom) */ { n: .2, g: .5, lp: 900, t0: 120, t1: 40, tg: .6, tail: 0 },
-    /* 8 ريفولفر .357 */ { n: .22, g: .95, lp: 2600, t0: 92, t1: 30, tg: 1, tail: .5 },
-    /* 9 رشاش العربية */ { n: .11, g: .6, lp: 3000, t0: 105, t1: 42, tg: .65, tail: 0 },
-  ];
-  function gun(i, v, pan, far) {            // far: 0 قريب .. 1 بعيد (بيقفل الفلتر ويشيل الدوبّة)
-    const p = GUN[i] || GUN[0], t = ac.currentTime, d = out(pan), lp = p.lp * (1 - .7 * far);
-    const jit = R(.92, 1.08);
-    noise(t, p.n, p.g * v, 'lowpass', lp * jit, p.sweep ? lp * .15 : lp * .4, .6, d);
-    noise(t, .018, p.g * v * .9, 'highpass', 1800, 0, .5, d);                    // "طقّة" أول الطلقة
-    if (!far || far < .6) tone(t, .13, p.tg * v * (1 - far), p.t0 * jit, p.t1, 'sine', d);
-    if (p.tail) noise(t + .035, .45, p.tail * v * (1 - far * .5), 'lowpass', 900, 220, .5, d);   // صدى بعيد
+  // اتجاه ومسافة مصدر الصوت بالنسبة للاعب
+  function relPan(x, z) {
+    const dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz) || 1;
+    return { d, pan: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d };
   }
+  function duck(f, rec) {                  // كتم مؤقت للأصوات العالية (إحساس ضغط الانفجار/الضربة) ورجوع تدريجي
+    if (!duckF) return; const T = ac.currentTime;
+    duckF.frequency.cancelScheduledValues(T); duckF.frequency.setValueAtTime(f, T); duckF.frequency.setTargetAtTime(20000, T + .06, rec);
+  }
+  function musDuck(a, rec) {               // الموسيقى بتنزل وقت الأكشن وترجع
+    if (!musG || !mus()) return; const T = ac.currentTime;
+    musG.gain.cancelScheduledValues(T); musG.gain.setTargetAtTime(.5 * a, T, .02); musG.gain.setTargetAtTime(.5, T + .22, rec);
+  }
+  const delayOf = d => Math.min(.55, d / 340);        // سرعة الصوت: الطلقة البعيدة بتوصل متأخرة
+
+  /* ---------- أصوات الأسلحة: [مدة الضوضاء، كسب، فلتر، تردد الدوبّة العالي، الواطي، كسب الدوبّة، ذيل، صدى] ---------- */
+  const GUN = [
+    /* 0 رشاش   */ { n: .12, g: .6, lp: 4200, t0: 160, t1: 52, tg: .6, tail: .14, wet: .35, pn: 750, cr: 1, sb: .4 },
+    /* 1 قناصة  */ { n: .38, g: .95, lp: 3200, t0: 100, t1: 28, tg: 1.1, tail: .7, wet: .75, pn: 380, cr: 1.3, sb: .9 },
+    /* 2 مسدس   */ { n: .09, g: .6, lp: 5400, t0: 200, t1: 75, tg: .5, tail: .22, wet: .4, pn: 1000, cr: 1.2, sb: .25 },
+    /* 3 شوزن   */ { n: .3, g: 1, lp: 2400, t0: 105, t1: 34, tg: 1.05, tail: .35, wet: .55, pn: 320, cr: .9, sb: 1 },
+    /* 4 خفيف   */ { n: .1, g: .55, lp: 3800, t0: 135, t1: 48, tg: .6, tail: .08, wet: .3, pn: 900, cr: 1.1, sb: .3 },
+    /* 5 صاروخ  */ { n: .7, g: .65, lp: 1900, t0: 90, t1: 28, tg: .8, tail: .5, sweep: 1, wet: .55, pn: 260, cr: .3, sb: .8 },
+    /* 6 تسلا (بيتعمل بـ zap) */ { n: .12, g: .5, lp: 6000, t0: 200, t1: 90, tg: .4, tail: 0, wet: .2 },
+    /* 7 جاذبية (بيتعمل بـ whoom) */ { n: .2, g: .5, lp: 900, t0: 120, t1: 40, tg: .6, tail: 0, wet: .2 },
+    /* 8 ريفولفر .357 */ { n: .3, g: 1.1, lp: 2800, t0: 95, t1: 26, tg: 1.2, tail: .6, wet: .65, pn: 300, cr: 1.4, sb: 1.1 },
+    /* 9 رشاش العربية */ { n: .14, g: .7, lp: 3100, t0: 110, t1: 40, tg: .75, tail: .12, wet: .4, pn: 480, cr: .95, sb: .65 },
+  ];
+  function gun(i, v, pan, far, dly) {       // far: 0 قريب .. 1 بعيد (بيقفل الفلتر ويشيل الدوبّة)
+    const p = GUN[i] || GUN[0], t = ac.currentTime + (dly || 0), d = out(pan, p.wet * (.45 + .55 * far)), lp = p.lp * (1 - .7 * far), near = 1 - far;
+    const jit = R(.93, 1.07), cr = p.cr || 1, pn = p.pn || 600, sb = p.sb || .4;
+    v *= R(.93, 1.06);
+    noise(t, .007, p.g * v * 1.4 * cr, 'highpass', 3600, 0, .5, d);                                // نقرة الانفجار الأولى
+    noise(t, .02 + p.n * .1, p.g * v * cr, 'highpass', 2200 * jit, 0, .6, d);                      // طقّة (الانكسار)
+    noise(t, p.n * .9, p.g * v * .95, 'bandpass', pn * jit, pn * .3, .9, d);                      // لكمة الجسم (وسط)
+    noise(t, p.n, p.g * v * .7, 'lowpass', lp * jit, p.sweep ? lp * .1 : lp * .22, .5, d);         // الدوي
+    if (far < .7) {
+      tone(t, .2, p.tg * v * near * 1.25, p.t0 * jit, p.t1, 'sine', d);                           // دوبّة الضغط (بتخبط في الصدر)
+      tone(t, .07, p.tg * v * near * .5, p.t0 * 2.4, p.t1 * 2, 'triangle', d);
+      tone(t, .13, sb * v * near, p.t0 * .65, Math.max(20, p.t1 * .6), 'sine', d);                 // ساب واطي تقيل
+    }
+    if (p.tail) noise(t + .035, .65, p.tail * v * (1 - far * .5), 'lowpass', 1300, 180, .5, d);    // صدى بعيد
+  }
+  function whiz(pan, dly) {                  // رصاصة بتعدّي جنب ودنك
+    const t = ac.currentTime + dly, d = out(pan);
+    noise(t, .15, .32, 'bandpass', 4600, 1300, 3, d); tone(t, .12, .05, 2600, 1400, 'sine', d);
+  }
+  function brass(dly) {                      // فارغة بتقع على الأرض
+    const t = ac.currentTime + dly, f = R(3600, 5200);
+    tone(t, .06, .05, f, f * .8, 'sine', master); tone(t + .03, .05, .03, f * 1.3, f * 1.1, 'sine', master); noise(t, .02, .04, 'bandpass', 6500, 0, 6, master);
+  }
+  function clack(t, f, g) { noise(t, .035, g, 'bandpass', f, 0, 4, master); tone(t, .05, g * .6, 300, 120, 'square', master) }
   function zap() {                          // مدفع تسلا: طقّة كهربا + صفير نازل
     const t = ac.currentTime;
     tone(t, .22, .5, 2400, 260, 'sawtooth', master); tone(t, .12, .3, 180, 60, 'square', master);
@@ -81,62 +146,277 @@
     const t = ac.currentTime;
     tone(t, .4, .6, 320, 45, 'sine', master); noise(t, .25, .35, 'lowpass', 1200, 200, .6, master); tone(t + .1, .3, .2, 90, 400, 'triangle', master);
   }
-  function relPan(x, z) {                   // اتجاه ومسافة مصدر الصوت بالنسبة للاعب
-    const dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz) || 1;
-    return { d, pan: (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d };
+  function grunt(t, g) {                    // أنّة الإصابة: صوت حلق بسيط (فورمانتات)
+    const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(R(112, 135), t); o.frequency.exponentialRampToValueAtTime(78, t + .24);
+    const e = ac.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .02); e.gain.exponentialRampToValueAtTime(.001, t + .26);
+    [[650, 5], [1150, 6]].forEach(a => { const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = a[0]; f.Q.value = a[1]; o.connect(f); f.connect(e) });
+    e.connect(master); o.start(t); o.stop(t + .3);
+  }
+
+  /* =====================================================================
+     العربية — محرك + علبة تروس + إطارات
+     ===================================================================== */
+  const GT = [5, 9, 13, 18];                   // أقصى سرعة (وحدة/ث) لكل ترس
+  const IDLE = 850, REDL = 5200, UP = 4700, DOWN = 1800;
+  const MAXV = 3;                              // أقصى عدد أصوات محركات متزامنة
+  let engWave = null, satCurve = null, fireT = 0, pvm = 0;
+  const CS = new WeakMap();                    // حالة كل عربية
+
+  function initCar() {
+    const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+    // نبضة الاحتراق: هارمونيات مع تركيز حوالين الرابعة (جسم المحرك) وقوة أكبر للزوجية
+    for (let k = 1; k < N; k++) im[k] = (k % 2 ? .8 : 1) * Math.pow(k, -.9) * (1 + .7 * Math.exp(-((k - 4) * (k - 4)) / 8));
+    engWave = ac.createPeriodicWave(re, im);
+    satCurve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) satCurve[i] = Math.tanh((i / 512 - 1) * 2.2);
+  }
+  function nsrc(dest, type, f, q, g) {         // مصدر ضوضاء دايم بفلتر وكسب
+    const s = ac.createBufferSource(); s.buffer = noiseB; s.loop = true;
+    const fl = ac.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+    const ga = ac.createGain(); ga.gain.value = g;
+    s.connect(fl); fl.connect(ga); ga.connect(dest); s.start(0, Math.random() * 1.5);
+    return { s, f: fl, g: ga };
+  }
+  function mkEngine() {
+    const V = { src: [] };
+    const o1 = ac.createOscillator(), o2 = ac.createOscillator(), o3 = ac.createOscillator();
+    o1.setPeriodicWave(engWave); o2.setPeriodicWave(engWave); o3.type = 'sine';
+    o1.frequency.value = o2.frequency.value = 40; o3.frequency.value = 20;
+    const pre = ac.createGain(), sh = ac.createWaveShaper(); sh.curve = satCurve;
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800; lp.Q.value = .9;
+    const body = ac.createBiquadFilter(); body.type = 'peaking'; body.frequency.value = 260; body.Q.value = 1.1; body.gain.value = 5;
+    const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 55;
+    const vg = ac.createGain(); vg.gain.value = 0;
+    const pn = ac.createStereoPanner ? ac.createStereoPanner() : null;
+    [[o1, .55], [o2, .35], [o3, .3]].forEach(a => { const g = ac.createGain(); g.gain.value = a[1]; a[0].connect(g); g.connect(pre) });
+    pre.connect(sh); sh.connect(lp); lp.connect(body); body.connect(hp); hp.connect(vg);
+    // خشونة/تفاوت الأسطوانات: LFO بطيء على التردد
+    const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = R(4.6, 6.4); lg.gain.value = 10; lfo.connect(lg); lg.connect(o1.detune); lg.connect(o2.detune); lfo.start();
+    // عادم: خبطات واطية متزامنة مع الاحتراق (AM بتردد الاحتراق)
+    const chug = nsrc(body, 'lowpass', 170, .7, .0), am = ac.createOscillator(), amD = ac.createGain();
+    chug.g.gain.value = .3; am.frequency.value = 40; amD.gain.value = .3; am.connect(amD); amD.connect(chug.g.gain); am.start();
+    // طقطقة ميكانيكية / سحب الهواء
+    const mech = nsrc(body, 'bandpass', 1500, 1.1, .0);
+    // إطارات وطريق (بتتوصل بعد الفلاتر عشان تفضل واضحة)
+    const road = nsrc(vg, 'bandpass', 600, .8, 0);
+    // صرير فرامل
+    const sq = ac.createOscillator(), sq2 = ac.createOscillator(), sqf = ac.createBiquadFilter(), sqg = ac.createGain();
+    sq.type = 'sawtooth'; sq2.type = 'triangle'; sq.frequency.value = 1750; sq2.frequency.value = 2310; sqf.type = 'bandpass'; sqf.frequency.value = 1950; sqf.Q.value = 5; sqg.gain.value = 0;
+    sq.connect(sqf); sq2.connect(sqf); sqf.connect(sqg); sqg.connect(vg); sq.start(); sq2.start();
+    [o1, o2, o3].forEach(o => o.start());
+    if (pn) { vg.connect(pn); pn.connect(master) } else vg.connect(master);
+    V.o1 = o1; V.o2 = o2; V.o3 = o3; V.am = am; V.lfo = lfo; V.lg = lg; V.pre = pre; V.lp = lp; V.vg = vg; V.pn = pn;
+    V.chug = chug; V.mech = mech; V.road = road; V.sq = sq; V.sq2 = sq2; V.sqg = sqg; V.sqf = sqf;
+    V.src = [o1, o2, o3, lfo, am, sq, sq2, chug.s, mech.s, road.s];
+    return V;
+  }
+  function stopEngine(V) {                     // الموتور بيقف: نزول تردد + اختفاء تدريجي
+    if (!V) return; const T = ac.currentTime;
+    try {
+      V.vg.gain.cancelScheduledValues(T); V.vg.gain.setTargetAtTime(0, T, .13);
+      [V.o1, V.o2].forEach(o => o.frequency.setTargetAtTime(14, T, .28)); V.o3.frequency.setTargetAtTime(8, T, .28);
+      V.src.forEach(s => { try { s.stop(T + 1.1) } catch (e) { } });
+    } catch (e) { }
+  }
+  function updEngine(V, p) {                   // p: f0 تردد الاحتراق، rn RPM مطبّع 0..1، ld حمل 0..1، vol، pan، lps فلتر، rd طريق، sq صرير، rough خشونة، dop
+    const T = ac.currentTime, f = p.f0 * p.dop;
+    V.o1.frequency.setTargetAtTime(f, T, .045); V.o2.frequency.setTargetAtTime(f * 1.007, T, .045); V.o3.frequency.setTargetAtTime(f * .5, T, .045);
+    V.am.frequency.setTargetAtTime(f, T, .045);
+    V.lp.frequency.setTargetAtTime((380 + p.rn * 1600 + p.ld * 1100) * p.lps, T, .07);
+    V.pre.gain.setTargetAtTime(1 + p.ld * 2.4 + p.rn * .6, T, .07);
+    V.vg.gain.setTargetAtTime(p.vol, T, .05);
+    V.chug.g.gain.setTargetAtTime(.15 + .5 * (1 - p.rn) * (.5 + .5 * p.ld), T, .08);
+    V.mech.g.gain.setTargetAtTime((.015 + .1 * p.rn) * (.4 + .6 * p.ld), T, .08);
+    V.mech.f.frequency.setTargetAtTime(1000 + p.rn * 1800, T, .1);
+    V.lg.gain.setTargetAtTime((2 + 16 * (1 - p.rn)) * p.rough, T, .1);
+    V.road.g.gain.setTargetAtTime(p.rd * .12, T, .08); V.road.f.frequency.setTargetAtTime(380 + p.rd * 900, T, .1);
+    V.sqg.gain.setTargetAtTime(p.sq * .14, T, .05);
+    V.sqf.frequency.setTargetAtTime(1800 + p.sq * 500, T, .08);
+    if (V.pn) V.pn.pan.setTargetAtTime(clamp(p.pan, -1, 1), T, .05);
+  }
+  function rpmAt(g, a) { return IDLE + (REDL - IDLE) * Math.min(1.08, a / GT[g]) }
+
+  /* سلف: كرنكة + قفشة + لفّة زيادة */
+  function starter(x, z, mine, dly) {
+    const r = mine ? { d: 0, pan: 0 } : relPan(x, z), g = mine ? 1 : 1 / (1 + r.d / 14);
+    if (g < .07) return;
+    const T = ac.currentTime + dly, d = out(mine ? 0 : r.pan * .9, mine ? .1 : .25);
+    for (let i = 0; i < 6; i++) { const t = T + i * .095; tone(t, .08, .22 * g, 62 + i * 3, 46 + i * 2, 'sawtooth', d); noise(t, .05, .1 * g, 'lowpass', 520, 200, .7, d) }
+    tone(T, .58, .05 * g, 420, 640, 'sawtooth', d);                           // أنين الستارتر
+    noise(T + .58, .3, .28 * g, 'lowpass', 1000, 200, .6, d); tone(T + .58, .32, .32 * g, 95, 52, 'sine', d);   // القفشة
+  }
+  /* باب العربية */
+  function door() {
+    if (!ok()) return; const t = ac.currentTime;
+    noise(t, .05, .3, 'bandpass', 430, 0, 1.2, master); tone(t, .07, .32, 150, 70, 'sine', master); noise(t + .012, .02, .22, 'highpass', 2500, 0, .8, master);
+    noise(t + .24, .06, .4, 'bandpass', 380, 0, 1.2, master); tone(t + .24, .09, .5, 130, 58, 'sine', master); noise(t + .252, .03, .35, 'highpass', 2200, 0, .8, master);
+  }
+  /* خبطة معدن (العربية خبطت حيطة/حاجة): k قوة 0..1 */
+  function crash(x, z, k, mine) {
+    if (!ok() || !budget(4)) return; const r = mine ? { d: 0, pan: 0 } : relPan(x, z), g = (mine ? 1 : 1 / (1 + r.d / 14)) * k;
+    if (g < .05) return;
+    const t = ac.currentTime + (mine ? 0 : delayOf(r.d)), d = out(r.pan * .8, .25);
+    noise(t, .2, .8 * g, 'bandpass', 900, 300, .8, d); noise(t, .04, .9 * g, 'highpass', 1800, 0, .8, d); tone(t, .24, .9 * g, 110, 40, 'sine', d);
+    [1210, 1830, 2490].forEach((f, i) => tone(t + .02 * i, .28, .1 * g, f, f * .96, 'sine', d));       // رنين الصاج
+  }
+  /* دهس: خبطة جسم */
+  function thud(x, z) {
+    if (!ok() || !budget(4)) return; const r = relPan(x, z), g = 1 / (1 + r.d / 16);
+    if (g < .06) return;
+    const t = ac.currentTime, d = out(r.pan * .8, .15);
+    tone(t, .14, .75 * g, 95, 42, 'sine', d); noise(t, .1, .45 * g, 'lowpass', 420, 150, .7, d); noise(t + .01, .04, .25 * g, 'bandpass', 1200, 0, 1.2, d);
+  }
+  function carState(v) {
+    let S = CS.get(v);
+    if (!S) { S = { on: false, V: null, g: 0, rpm: IDLE, load: .2, lsp: 0, lth: v.th || 0, lx: v.x, lz: v.z, spp: 0, pd: null, vr: 0, cut: 0, mis: 0, crT: 0, startT: 0 }; CS.set(v, S) }
+    return S;
+  }
+  /* كل فريم: بيمشّي كل العربيات */
+  function cars(dt) {
+    if (!engWave || typeof VEH === 'undefined' || !VEH.length) return;
+    const run = typeof st !== 'undefined' && st == 'play', T = ac.currentTime, cand = [];
+    // باب: ركبت/نزلت
+    const hv = (typeof vm !== 'undefined' && vm) ? 1 : 0;
+    if (hv !== pvm) { pvm = hv; if (run) door() }
+    for (const v of VEH) {
+      const S = carState(v), mine = !!(typeof vm !== 'undefined' && vm && vm.v === v);
+      const powered = run && !v.dead && !!v.dr, dx = v.x - S.lx, dz = v.z - S.lz;
+      S.spp += (Math.hypot(dx, dz) / dt - S.spp) * Math.min(1, dt * 6); S.lx = v.x; S.lz = v.z;     // سرعة من الحركة (للاعبين الأونلاين)
+      if (!powered) {
+        if (S.on) { S.on = false; stopEngine(S.V); S.V = null; S.lsp = 0 }
+        continue;
+      }
+      const d = Math.hypot(v.x - pos.x, v.z - pos.z);
+      if (!S.on) {                                                                                // لسه مشغّل دلوقتي → ستارتر
+        S.on = true; S.g = 0; S.rpm = 250; S.load = .2; S.cut = 0; S.lsp = 0; S.lth = v.th; S.pd = null; S.startT = T + .3 + .6;
+        if (mine || d < 80) starter(v.x, v.z, mine, mine ? .3 : .25);
+      }
+      cand.push({ v, S, d, mine });
+    }
+    cand.sort((a, b) => (a.mine ? -1e9 : a.d) - (b.mine ? -1e9 : b.d));
+    cand.forEach((c, idx) => {
+      const { v, S, d, mine } = c, drv = mine || v.dr === 'bot';
+      let sp = drv ? (+v.sp || 0) : S.spp, a = Math.abs(sp);
+      const want = idx < MAXV && (mine || d < 110);
+      // ----- محاكاة السرعة/الترس/RPM (بتشتغل حتى لو الصوت بعيد عشان الحالة تفضل متّسقة) -----
+      const la = Math.abs(S.lsp), acc = (a - la) / dt;
+      let ld = acc > 1.2 ? 1 : acc < -3 ? 0 : a > 12 ? .55 : a < .3 ? .15 : .35;
+      if (S.cut > 0) { S.cut -= dt; ld = 0 }
+      S.load += (ld - S.load) * Math.min(1, dt * 8);
+      if (S.g < 3 && rpmAt(S.g, a) > UP) { S.g++; S.cut = .12; S.rpm = Math.max(S.rpm - 900, IDLE) }
+      else if (S.g > 0 && rpmAt(S.g, a) < DOWN) { S.g--; S.cut = .06 }
+      let tr = rpmAt(S.g, a);
+      if (a < 1.5 && acc > .8) tr = Math.max(tr, 2300);                                           // دعس واقف: لفّة بتطلع
+      if (v.hp < .6 && Math.random() < dt * 1.4 && S.mis <= 0) S.mis = R(.06, .16);              // عربية متضررة: تقطيع
+      if (S.mis > 0) { S.mis -= dt; tr *= .8 }
+      S.rpm += (tr - S.rpm) * Math.min(1, dt * (tr > S.rpm ? 6 : 3.4));
+      if (T >= S.startT && !S.fl) { S.fl = 1; S.rpm = 1900 }                                       // لفّة القفشة
+      if (T < S.startT) S.fl = 0;
+      // خبطة؟
+      if (la > 3.5 && (la - a) / dt > 28 && T > S.crT) { S.crT = T + .45; crash(v.x, v.z, clamp((la - a) / dt / 80, .3, 1), mine) }
+      // صرير: عجلة قيادة حادة بسرعة
+      let dth = v.th - S.lth; dth = Math.atan2(Math.sin(dth), Math.cos(dth));
+      const lat = a * Math.abs(dth) / dt, sq = a > 5 ? clamp((lat - 12) / 12, 0, 1) : 0;
+      S.lsp = sp; S.lth = v.th;
+      // دوبلر
+      let dop = 1;
+      if (!mine) { if (S.pd != null) S.vr += (((S.pd - d) / dt) - S.vr) * Math.min(1, dt * 5); S.pd = d; dop = clamp(150 / (150 - S.vr), .88, 1.14) }
+      if (!want) { if (S.V) { stopEngine(S.V); S.V = null } return }
+      let fresh = 0; if (!S.V) { S.V = mkEngine(); fresh = 1 }
+      S.ut = (S.ut || 0) + dt;
+      S.dbg = { g: S.g, rpm: Math.round(S.rpm), f0: +(S.rpm / 20).toFixed(1), load: +S.load.toFixed(2), sp: +a.toFixed(1), sq: +sq.toFixed(2) }; API._dbg = S.dbg;
+      if (!fresh && S.ut < .033) return;                       // تحديث الصوت ~30 مرة في الثانية كفاية (يخفّف الحمل)
+      S.ut = 0;
+      const rn = clamp((S.rpm - IDLE) / (REDL - IDLE), 0, 1), r = mine ? { pan: 0 } : relPan(v.x, v.z);
+      const dist = mine ? 1 : 1 / (1 + d / 16), ramp = T < S.startT ? 0 : clamp((T - S.startT) / .25, 0, 1);
+      const cut = S.cut > 0 ? .55 : 1, mis = S.mis > 0 ? .35 : 1;
+      updEngine(S.V, {
+        f0: Math.max(14, S.rpm / 20), rn, ld: S.load, dop,
+        vol: .27 * dist * ramp * (.38 + .62 * S.load) * cut * mis * (idx == 0 ? 1 : .85),
+        pan: r.pan * .9, lps: mine ? 1 : 1 - .65 * Math.min(1, d / 90),
+        rd: Math.pow(Math.min(1, a / 14), 1.2) * dist * ramp, sq: sq * dist * ramp, rough: v.hp < .6 ? 2.6 : 1
+      });
+    });
+    // فرقعة نار على العربيات المدمّرة القريبة
+    fireT -= dt;
+    if (run && fireT <= 0) {
+      fireT = R(.05, .15); let best = null, bd = 45;
+      for (const v of VEH) if (v.dead) { const q = Math.hypot(v.x - pos.x, v.z - pos.z); if (q < bd) { bd = q; best = v } }
+      if (best && budget(5)) {
+        const r = relPan(best.x, best.z), g = .45 / (1 + r.d / 9), dd = out(r.pan * .8);
+        noise(ac.currentTime, R(.008, .03), g, 'highpass', R(1500, 4200), 0, .7, dd);
+        if (Math.random() < .35) noise(ac.currentTime, .16, g * .5, 'bandpass', R(500, 900), 250, .8, dd);
+      }
+    }
   }
 
   const API = {
     /* طلقة اللاعب أو رشاش العربية */
-    shot(i) { if (!ok()) return; if (i === 6) return zap(); if (i === 7) return whoom(); gun(i, 1, 0, 0) },
+    shot(i) {
+      if (!ok()) return; if (i === 6) return zap(); if (i === 7) return whoom(); gun(i, 1, 0, 0);
+      const t = ac.currentTime; musDuck(i === 1 || i === 3 || i === 8 ? .35 : .6, .35);
+      if (i === 5) { noise(t + .03, .9, .4, 'bandpass', 500, 2600, 1.1, master); tone(t, .5, .35, 160, 60, 'sawtooth', master) }
+      if (i <= 4 && (i == 1 || i == 2 || i == 3 || Math.random() < .55)) brass(R(.22, .34));                                                              // الفارغة
+      if (i === 1) { clack(t + .55, 1500, .3); clack(t + .72, 2200, .35) }                          // سحب الترباس
+      else if (i === 3) { clack(t + .4, 900, .35); clack(t + .53, 1700, .4) }                       // مضخة الشوزن
+    },
     /* طلقة بوت/زميل — بتتأثر بالمسافة */
     foeShot(x, z) {
       if (!ok() || !budget(5)) return;
       const r = relPan(x, z), g = 1 / (1 + r.d / 14);
       if (g < .05) return;
-      gun(0, .75 * g + .05, r.pan * .9, Math.min(1, r.d / 70));
+      gun(Math.random() < .7 ? 0 : 4, .75 * g + .05, r.pan * .9, Math.min(1, r.d / 70), delayOf(r.d));
+      if (r.d < 38 && Math.random() < .3) whiz(r.pan * .9, delayOf(r.d) * .4);
     },
-    /* إصابة عدو: علامة على الصوت */
+    /* إصابة عدو: نقرة + خبطة (والهيدشوت رنين معدني حاد) */
     hit(head) {
       if (!ok()) return; const t = ac.currentTime;
-      tone(t, .045, .35, head ? 2900 : 1900, head ? 2600 : 1500, 'square', master);
-      if (head) tone(t + .05, .09, .3, 3900, 3500, 'sine', master);
+      tone(t, .05, .4, head ? 3200 : 2100, head ? 2800 : 1600, 'square', master);
+      tone(t, .09, .55, head ? 230 : 160, 70, 'sine', master); noise(t, .03, .3, 'bandpass', head ? 4200 : 2600, 0, 2, master);
+      if (head) { tone(t + .03, .22, .26, 3900, 3700, 'sine', master); tone(t + .03, .2, .14, 5600, 5300, 'sine', master); noise(t + .01, .05, .2, 'highpass', 5000, 0, .6, master) }
     },
-    /* قتل */
+    /* قتل: خبطة تقيلة + نزول ساب + نغمة نجاح */
     kill() {
       if (!ok()) return; const t = ac.currentTime;
-      tone(t, .16, .45, 220, 90, 'triangle', master); tone(t + .06, .22, .22, 1320, 1320, 'sine', master); tone(t + .12, .3, .2, 1760, 1760, 'sine', master);
+      tone(t, .36, .75, 190, 34, 'sine', master); noise(t, .12, .4, 'lowpass', 1800, 300, .7, master); noise(t, .02, .4, 'highpass', 3000, 0, .6, master);
+      tone(t, .16, .45, 220, 90, 'triangle', master); tone(t + .06, .24, .24, 1320, 1320, 'sine', master); tone(t + .12, .34, .22, 1760, 1760, 'sine', master);
     },
-    /* اللاعب اتصاب */
+    /* اللاعب اتصاب: خبطة في الجسم + أنّة + كتم لحظي */
     hurt() {
       if (!ok() || !budget(3)) return; const t = ac.currentTime;
-      tone(t, .2, .55, 130, 50, 'sine', master); noise(t, .12, .3, 'lowpass', 1200, 400, .6, master);
+      tone(t, .28, .8, 140, 40, 'sine', master); noise(t, .14, .4, 'lowpass', 1400, 350, .6, master); noise(t, .02, .3, 'highpass', 2000, 0, .6, master);
+      grunt(t + .02, .24); duck(1500, .3); musDuck(.4, .5);
     },
     /* نبض قلب لما الصحة تقل */
     beat() { if (!ok()) return; const t = ac.currentTime; tone(t, .12, .5, 62, 40, 'sine', master); tone(t + .17, .1, .35, 55, 38, 'sine', master) },
-    /* انفجار: x,z مكانه */
+    /* انفجار: x,z مكانه — ضغط تقيل + رعد + حطام، ولو قريب كتم لحظي ورنين */
     boom(x, z) {
-      if (!ok()) return; const t = ac.currentTime, r = relPan(x, z), g = Math.max(.12, 1 / (1 + r.d / 25)), far = Math.min(1, r.d / 90), d = out(r.pan * .8);
-      noise(t, 1.1, .95 * g, 'lowpass', 2200 * (1 - .6 * far), 90, .6, d);
-      noise(t, .06, .7 * g, 'highpass', 1500, 0, .5, d);
-      tone(t, .8, 1 * g, 70, 24, 'sine', d);
-      noise(t + .12, 1.6, .35 * g, 'lowpass', 500, 80, .5, d);
+      if (!ok()) return; const r = relPan(x, z), g = Math.max(.14, 1 / (1 + r.d / 25)), far = Math.min(1, r.d / 90), t = ac.currentTime + delayOf(r.d) * .8, d = out(r.pan * .8, .5 + .3 * far);
+      noise(t, 1.3, 1 * g, 'lowpass', 2600 * (1 - .6 * far), 80, .6, d);                            // جسم الانفجار
+      noise(t, .08, .85 * g, 'highpass', 1500, 0, .5, d);                                            // الفرقعة الأولى
+      noise(t, .35, .7 * g, 'bandpass', 600, 150, .9, d);                                            // موجة الضغط
+      tone(t, 1.1, 1.15 * g, 68, 18, 'sine', d); tone(t, .5, .8 * g, 120, 30, 'sine', d);            // الدوّة الواطية (ساب)
+      noise(t + .12, 2, .42 * g, 'lowpass', 520, 60, .5, d);                                         // الرعد المتأخر
+      for (let i = 0; i < 9; i++) noise(t + R(.15, 1.5), R(.01, .04), .24 * g, 'highpass', R(1800, 4800), 0, .7, d);   // حطام بيتساقط
+      if (r.d < 26) { duck(Math.max(500, 300 + r.d * 60), .55 + (26 - r.d) * .03); musDuck(.2, .9) }
+      if (r.d < 14) tone(t + .05, 1.6, .04, 4300, 4300, 'sine', master);                             // رنين الودن لو قريب
     },
     /* رمي قنبلة */
-    pin() { if (!ok()) return; const t = ac.currentTime; noise(t, .03, .4, 'bandpass', 3400, 0, 4, master); noise(t + .12, .04, .35, 'bandpass', 2200, 0, 4, master) },
+    pin() { if (!ok()) return; const t = ac.currentTime; noise(t, .03, .4, 'bandpass', 3400, 0, 4, master); noise(t + .12, .04, .35, 'bandpass', 2200, 0, 4, master); tone(t + .12, .05, .2, 700, 400, 'square', master) },
     /* تعمير: dur مدة التعمير */
     reload(dur) {
       if (!ok()) return; const t = ac.currentTime, d = Math.max(.8, dur || 1.5), k = (dt, f, g) => { noise(t + dt, .035, g, 'bandpass', f, 0, 5, master); tone(t + dt, .05, g * .6, 220, 120, 'square', master) };
-      k(.18 * d, 1800, .35); k(.62 * d, 2600, .4); k(d - .12, 1400, .5);
+      k(.18 * d, 1800, .4); tone(t + .18 * d, .09, .4, 130, 55, 'sine', master); tone(t + .26 * d, .08, .3, 140, 60, 'sine', master); k(.62 * d, 2600, .45); tone(t + .62 * d, .07, .3, 150, 70, 'sine', master); k(d - .12, 1400, .6); tone(t + d - .12, .1, .5, 150, 60, 'sine', master);
     },
     /* تبديل سلاح */
-    swap() { if (!ok()) return; const t = ac.currentTime; noise(t, .06, .25, 'bandpass', 1500, 600, 2, master); noise(t + .08, .03, .3, 'bandpass', 2600, 0, 5, master) },
+    swap() { if (!ok()) return; const t = ac.currentTime; noise(t, .06, .3, 'bandpass', 1500, 600, 2, master); tone(t, .08, .3, 140, 60, 'sine', master); noise(t + .08, .035, .4, 'bandpass', 2600, 0, 5, master); tone(t + .08, .06, .25, 280, 140, 'square', master) },
     /* أخد ذخيرة */
     pickup() { if (!ok()) return; const t = ac.currentTime; tone(t, .09, .3, 660, 660, 'sine', master); tone(t + .08, .14, .3, 990, 990, 'sine', master) },
-    /* خطوة: s=1 جري */
+    /* خطوة: s=1 جري — كعب ثم مقدّمة القدم، وبتتغيّر شوية كل مرة */
     step(s) {
-      if (!ok()) return; const t = ac.currentTime;
-      noise(t, .07, (s ? .16 : .09) * R(.8, 1.2), 'bandpass', R(180, 320), 0, 1.2, master); tone(t, .06, .1, 90, 50, 'sine', master);
+      if (!ok()) return; const t = ac.currentTime, g = (s ? .16 : .09) * R(.8, 1.2), f = R(180, 320);
+      noise(t, .06, g, 'bandpass', f, 0, 1.2, master); tone(t, .07, g * .75, R(80, 100), 48, 'sine', master);
+      noise(t + .065, .05, g * .55, 'bandpass', R(500, 900), 0, 1, master);
     },
     /* سلسلة قتل: t = shield / strike / support */
     streak(t) {
@@ -161,6 +441,10 @@
       if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.setValueAtTime(-.85, n); p.pan.linearRampToValueAtTime(.85, n + D); p.connect(master); o = p }
       s.connect(f); f.connect(g); g.connect(o); s.start(n, Math.random()); s.stop(n + D + .05);
       tone(n, D, .22, 70, 110, 'sawtooth', o);
+      const w = ac.createOscillator(), wg = ac.createGain(); w.type = 'sine';                       // صفير التوربين مع دوبلر نازل
+      w.frequency.setValueAtTime(1500, n); w.frequency.setValueAtTime(1500, n + D * .48); w.frequency.exponentialRampToValueAtTime(950, n + D * .62);
+      wg.gain.setValueAtTime(0, n); wg.gain.linearRampToValueAtTime(.06, n + D * .48); wg.gain.linearRampToValueAtTime(0, n + D);
+      w.connect(wg); wg.connect(o); w.start(n); w.stop(n + D + .05);
     },
     /* ميدالية جديدة: r = c عادية / r نادرة / g ذهبية / l أسطورية / t كأس */
     medal(r) {
@@ -168,18 +452,22 @@
       const S = { c: [[880]], r: [[660], [990]], g: [[523], [659], [784], [1047]], l: [[392], [523], [659], [784], [1047]], t: [[392], [523], [659], [784], [1047], [1319]] }[r] || [[880]];
       const gap = r == 'c' ? 0 : r == 'r' ? .12 : .1, big = r == 'l' || r == 't';
       S.forEach((f, i) => { tone(n + i * gap, big ? .5 : .3, big ? .28 : .24, f[0], f[0], 'triangle', master); tone(n + i * gap, big ? .5 : .3, .08, f[0] * 2, f[0] * 2, 'sine', master) });
-      if (big) { const e = n + S.length * gap; [523, 659, 784].forEach((f) => tone(e, 1.1, .22, f, f, 'triangle', master)); noise(n, .9, .12, 'bandpass', 3500, 6000, 2, master) }
+      if (big) { const e = n + S.length * gap;[523, 659, 784].forEach((f) => tone(e, 1.1, .22, f, f, 'triangle', master)); noise(n, .9, .12, 'bandpass', 3500, 6000, 2, master) }
       if (r == 't') { [262, 392].forEach((f) => tone(n + S.length * gap, 1.4, .25, f, f, 'sine', master)); noise(n + .4, 1.2, .1, 'highpass', 5000, 0, .5, master) }
     },
     /* العلم / حدث إيجابي */
     cheer() { if (!ok()) return; const t = ac.currentTime;[523, 659, 784].forEach((f, i) => tone(t + i * .1, .25, .25, f, f, 'triangle', master)) },
+    /* العربية: أصوات إضافية بتتنده من game.js */
+    thud(x, z) { thud(x, z) },
+    door() { door() },
     /* تحديث الصوت الرئيسي لما اللاعب يغيّر الإعدادات */
     setVol() { if (master) master.gain.value = vol(); API.setMusic() },
     setMusic() { if (musG) musG.gain.setTargetAtTime(mus() ? .5 : 0, ac.currentTime, .3) },
 
-    /* كل فريم: خطوات + نبض + محرك العربية */
+    /* كل فريم: خطوات + نبض + العربيات (محرك/إطارات/صرير/نار) */
     tick(dt) {
       if (!ok()) return;
+      dt = clamp(dt || .016, .004, .1);
       const run = typeof st !== 'undefined' && st == 'play' && !dead;
       // خطوات اللاعب حسب المسافة المقطوعة (بس على الأرض ومش في عربية)
       if (run && !vm) {
@@ -188,20 +476,7 @@
       }
       API._px = pos.x; API._pz = pos.z;
       if (run && typeof hp !== 'undefined' && hp < 35 && hp > 0) { API._hb = (API._hb || 0) - dt; if (API._hb <= 0) { API._hb = .95; API.beat() } }
-      // محرك العربية
-      const drive = run && vm && vm.mode == 'drive';
-      if (drive && !API._eng) {
-        const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
-        o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = 0;
-        o.connect(f); o2.connect(f); f.connect(g); g.connect(master); o.start(); o2.start(); API._eng = { o, o2, g, f };
-      }
-      const E = API._eng;
-      if (E) {
-        const sp = drive ? Math.min(1, Math.abs(vm.v.sp) / 14) : 0;
-        E.o.frequency.setTargetAtTime(38 + sp * 70, ac.currentTime, .1); E.o2.frequency.setTargetAtTime(19 + sp * 35, ac.currentTime, .1);
-        E.f.frequency.setTargetAtTime(260 + sp * 700, ac.currentTime, .1); E.g.gain.setTargetAtTime(drive ? .09 + sp * .08 : 0, ac.currentTime, .15);
-        if (!drive && E.g.gain.value < .002) { E.o.stop(); E.o2.stop(); API._eng = null }
-      }
+      try { cars(dt) } catch (e) { }
     },
   };
 
