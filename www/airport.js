@@ -73,8 +73,49 @@ function bridge(x,pz){const zc=pz-7.5;
  [-60,-72].forEach(z=>{box(.9,3,.9,0x555555,x,.5,z);box(3,.5,1.6,0x333333,x,0,z)})}
 function heli(x,z,ry){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.SphereGeometry(2.4,14,10),M(0x2f6fd0));b.scale.set(1.5,1,1);b.position.y=3;b.castShadow=true;g.add(b);
  box(6,.5,.5,0x2f6fd0,-5,2.6,0,g);box(.4,2,.4,0x2f6fd0,-8,2.6,0,g);box(.3,.3,12,0x222,0,5.6,0,g);const rt=box(12,.3,.3,0x222,0,5.6,0,g);rotor=rt;rt.userData.keep=1;g.position.set(x,0,z);g.rotation.y=ry;Q.add(g)}
-function hangar(x,z){box(40,6,16,0xb9b2a0,x,0,z);const r=new THREE.Mesh(new THREE.CylinderGeometry(8,8,40,20),M(0x8d8a80));r.rotation.z=Math.PI/2;r.scale.x=.55;r.position.set(x,6,z);r.castShadow=true;Q.add(r);
- for(let i=0;i<6;i++)box(5,4.6,.3,0xd8b21f,x-17.5+i*7,0,z-8.1);box(41,.4,.4,0x555,x,6,z-8.2)}
+/* ---------- داخليات: أثاث (كراسي/مكاتب) + هناجر مجوفة + برج بسلم حلزوني + دور علوي في الترمينال ---------- */
+function sol(x,z,hw,hd,h){const r=[x-hw,x+hw,z-hd,z+hd];if(h!==undefined)r.h=h;solids.push(r)}
+function rr(x0,x1,z0,z1){solids.push([Math.min(x0,x1),Math.max(x0,x1),z0,z1])}
+function chair(x,y,z,s,c){c=c||0x3a4a6a;box(.7,.1,.7,c,x,y+.45,z);box(.7,.7,.12,c,x,y+.55,z+.29*s);[-.28,.28].forEach(a=>[-.28,.28].forEach(b=>box(.08,.45,.08,0x333,x+a,y,z+b)));sol(x,z,.38,.38,y+.5)}
+function desk(x,y,z,w,d,c){box(w,.1,d,c||0x7a5a3a,x,y+.75,z);[-1,1].forEach(a=>[-1,1].forEach(b=>box(.1,.75,.1,0x333,x+a*(w/2-.1),y,z+b*(d/2-.1))));sol(x,z,w/2,d/2)}
+function hangar(x,z){const W=0xb9b2a0,Z0=z-8,Z1=z+8;
+ box(40,.1,16,0x5c5b57,x,0,z);box(40,6,.6,W,x,0,Z1-.3);box(14,1.4,.6,W,x,4.6,Z0+.3);box(40.6,.5,16.6,0x8d8a80,x,6,z);
+ [-1,1].forEach(k=>{box(.6,6,16,W,x+k*19.7,0,z);box(13,6,.6,W,x+k*13.5,0,Z0+.3);rr(x+k*19.4,x+k*20,Z0,Z1);rr(x+k*7,x+k*20,Z0,Z0+.6)});rr(x-20,x+20,Z1-.6,Z1);
+ const r=new THREE.Mesh(new THREE.CylinderGeometry(8,8,40,20,1,false,0,Math.PI),M(0x8d8a80));r.rotation.z=Math.PI/2;r.scale.x=.55;r.position.set(x,6.25,z);r.castShadow=true;Q.add(r);   // نص أسطوانة: القوس فوق السقف بس
+ [0,1,4,5].forEach(i=>box(5,4.6,.3,0xd8b21f,x-17.5+i*7,0,Z0-.15));box(41,.4,.4,0x555,x,6,Z0-.2);
+ for(let i=0;i<5;i++)box(2.2,.2,.6,0xfff4c8,x-16+i*8,5.8,z);
+ const rk=x-11;[-6,6].forEach(a=>[-.45,.45].forEach(b=>box(.15,4.2,.15,0x4a5a6a,rk+a,0,Z1-1.2+b)));   // أرفف
+ for(let k=0;k<3;k++){box(12.4,.12,1.1,0x6a7a8a,rk,.7+k*1.4,Z1-1.2);for(let j=0;j<4;j++)box(1.6,.9,.8,[0xa08050,0x5a7a9a,0xb5392b,0x7a8a5a][(j+k)%4],rk-4.5+j*3,.82+k*1.4,Z1-1.2)}rr(rk-6.2,rk+6.2,Z1-1.8,Z1-.6);
+ desk(x+11,0,Z1-1.4,7,1.4,0x6a6a66);box(.6,.5,.4,0x333,x+13,.85,Z1-1.4);chair(x+11,0,Z1-3.2,-1);box(1.4,1.2,.9,0xb5392b,x+16.5,0,Z1-1.5);sol(x+16.5,Z1-1.5,.7,.45);   // ورشة
+ desk(x-14,0,Z0+3.5,3,1.4,0xcfcfc9);chair(x-14,0,Z0+2,-1,0x6a3f8f);chair(x-14,0,Z0+5,1,0x6a3f8f);chair(x-16.2,0,Z0+3.5,1,0x6a3f8f);box(.5,.5,.5,0x555,x-13.2,.85,Z0+3.5);   // استراحة الطاقم
+ const en=cyl(1.1,4,0x8a8a86,x-2,1.9,z+1,null,16);en.rotation.z=Math.PI/2;box(4.4,.8,1.8,0x333,x-2,0,z+1);sol(x-2,z+1,2.3,1.2);   // موتور على حامل
+ box(1.8,1.4,1.8,0xa08050,x+4,0,z-3.5);box(1.8,1.4,1.8,0x8f6f40,x+5.9,0,z-3.5);box(1.8,1.4,1.8,0xa08050,x+5,1.4,z-3.5);sol(x+5,z-3.5,1.9,.95);
+ [0,1,2].forEach(k=>cyl(.6,.5,0x1a1a1a,x+16,.25+k*.5,Z0+2.5,null,14));sol(x+16,Z0+2.5,.7,.7);drums(x-17,Z1-3);sol(x-16.5,Z1-2.6,1.6,1.6)}
+/* برج المراقبة: جسم مجوف 12×12، سلم حلزوني حوالين عمود (بيطلع 24م) لغرفة التحكم الزجاجية. الارتفاع من EXH */
+function tower(cx,cz){const C=0xd8d0bc,H=24,A=.698,T=6.2832,N=40;
+ box(11,.12,11,0x77746c,cx,0,cz);box(12,H,.5,C,cx,0,cz-5.75);box(12,H,.5,C,cx,0,cz+5.75);box(.5,H,11,C,cx-5.75,0,cz);
+ box(.5,H,6,C,cx+5.75,0,cz-2.5);box(.5,H,2.5,C,cx+5.75,0,cz+4.25);box(.5,H-2.8,2.5,C,cx+5.75,2.8,cz+1.75);   // الباب: فتحة 2.5م في الحيطة الشرقية
+ rr(cx-6,cx+6,cz-6,cz-5.5);rr(cx-6,cx+6,cz+5.5,cz+6);rr(cx-6,cx-5.5,cz-5.5,cz+5.5);rr(cx+5.5,cx+6,cz-5.5,cz+.5);rr(cx+5.5,cx+6,cz+3,cz+5.5);
+ [5,11,17].forEach(y=>[-3,3].forEach(a=>{box(2,1.4,.1,0x1f2f3a,cx+a,y,cz-6);box(2,1.4,.1,0x1f2f3a,cx+a,y,cz+6)}));
+ box(5,H,5,0xbfb8a4,cx,0,cz);const core=[cx-2.5,cx+2.5,cz-2.5,cz+2.5];core.h=H;solids.push(core);
+ const E=T-.45,st=(E-A)/N;for(let k=0;k<N+3;k++){const q=k<N,t=q?A+(k+.5)*st:E+(k-N+.5)*.15,c=Math.cos(t),s=Math.sin(t),m=Math.max(Math.abs(c),Math.abs(s)),r=4/m;   // 40 درجة + 3 درجات بسطة فوق (آخر 26°)
+  box(3/m,q?H*(k+.5)/N:H,r*(q?st:.15)*1.3,k%2?0x9a978d:0xa9a69c,cx+r*c,0,cz+r*s).rotation.y=-t}
+ box(3,H,.3,C,cx+4,0,cz);rr(cx+2.5,cx+5.5,cz-.15,cz+.15);   // حيطة بتفصل أول السلم عن آخره
+ const sl=(x0,x1,z0,z1)=>box(x1-x0,.3,z1-z0,0x6e6a60,(x0+x1)/2,H-.3,(z0+z1)/2);sl(cx-6,cx+2.5,cz-6,cz+6);sl(cx+2.5,cx+6,cz,cz+6);
+ box(12.2,4.6,.2,0x9ad0e8,cx,H,cz-5.9,null,.35);box(12.2,4.6,.2,0x9ad0e8,cx,H,cz+5.9,null,.35);box(.2,4.6,12,0x9ad0e8,cx-5.9,H,cz,null,.35);box(.2,4.6,12,0x9ad0e8,cx+5.9,H,cz,null,.35);
+ [-5.9,5.9].forEach(a=>[-5.9,5.9].forEach(b=>box(.4,4.6,.4,0x555,cx+a,H,cz+b)));box(13.4,.7,13.4,0x666,cx,H+4.6,cz);box(10,.3,10,C,cx,H+5.3,cz);cyl(.2,8,0x555,cx,H+9.3,cz);
+ box(5,1,.12,0xb9b9b4,cx,H,cz-2.44);box(5,1,.12,0xb9b9b4,cx,H,cz+2.44);box(.12,1,5,0xb9b9b4,cx-2.44,H,cz);box(.12,1,2.5,0xb9b9b4,cx+2.44,H,cz+1.25);
+ rr(cx-2.5,cx+2.5,cz-2.55,cz-2.45);rr(cx-2.5,cx+2.5,cz+2.45,cz+2.55);rr(cx-2.55,cx-2.45,cz-2.5,cz+2.5);rr(cx+2.4,cx+2.6,cz,cz+2.5);
+ desk(cx,H,cz+1.4,3.8,.8,0x4a4a46);[-1.2,0,1.2].forEach(a=>box(.9,.6,.08,0x1a3a5a,cx+a,H+.95,cz+1.35));chair(cx-.6,H,cz+.3,-1,0x333);chair(cx+.9,H,cz+.3,-1,0x333)}
+/* الدور العلوي في الترمينال: سلم + بلكونة (sx=1 غرب، -1 شرق). الارتفاع 5م من EXH */
+function mezz(sx){const X=v=>v*sx,Z0=TZ-11.5,ZF=TZ,ZS=TZ+9,HH=5,bx=(w,h,d,c,x,y,z)=>box(w,h,d,c,X(x),y,z),R=(a,b,z0,z1)=>rr(X(a),X(b),z0,z1);
+ bx(9.5,.4,11.5,0x6e6c68,-66.75,HH-.4,(Z0+ZF)/2);bx(5.5,HH-.4,.3,0x8a8a86,-64.75,0,ZF-.15);bx(.3,HH-.4,11.5,0x8a8a86,-62.15,0,(Z0+ZF)/2);
+ bx(.1,1,11.5,0xb9b9b4,-62.15,HH,(Z0+ZF)/2);bx(5.5,1,.1,0xb9b9b4,-64.75,HH,ZF-.15);
+ for(let i=0;i<15;i++)bx(4,HH*(i+.5)/15,.6,0x9a9a92,-69.5,0,ZS-.3-i*.6);
+ [0,1,2].forEach(j=>bx(.3,2.4+j*1.7,3,0xc9c6bc,-67.4,0,ZS-1.5-j*3));
+ R(-62.3,-62,Z0,ZF);R(-67.5,-62,ZF-.3,ZF);R(-67.55,-67.25,ZF,ZS);
+ desk(X(-65),HH,Z0+2,4,1.1);chair(X(-66),HH,Z0+3.4,1);chair(X(-64),HH,Z0+3.4,1);
+ bx(5,.3,1.2,0x6a3f8f,-65.5,HH+.45,Z0+7.5);bx(5,.8,.25,0x58327a,-65.5,HH+.5,Z0+8.15);sol(X(-65.5),Z0+7.5,2.5,.7,HH+.75)}
 function mast(x,z){cyl(.45,30,0x6a6a6a,x,15,z);box(8.8,.5,.5,0x555,x,29.6,z);for(let k=0;k<6;k++)box(1.4,.7,.9,0xfff4c8,x-3.5+k*1.4,30,z)}
 
 function arc(cx,cz,r,a0,a1,c,w){const m=new THREE.Mesh(new THREE.RingGeometry(r-w/2,r+w/2,64,1,a0,a1-a0),new THREE.MeshLambertMaterial({color:c,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.set(cx,.04,cz);m.receiveShadow=true;Q.add(m)}
@@ -90,7 +131,8 @@ put('terminal',0,TZ,76,13,0,()=>{
  for(let k=0;k<6;k++){box(14,8,1,0xc9c6bc,-60+k*24,0,TZ+12);box(1.8,13,1.8,0xa9a9a4,-48+k*24,0,TZ+13)}
  box(144,4,.4,0x161b1f,0,9,TZ+12.2);
  for(let x=-72;x<=72;x+=2.5)box(.5,5,.9,0x6c7078,x,8.2,TZ+12.9);
- for(let r=0;r<3;r++)for(let k=0;k<8;k++)box(8,1.2,2,0x6a3f8f,-56+k*16,0,TZ-4+r*4.5);
+ for(let r=0;r<3;r++)for(let k=0;k<8;k++){const sx=-56+k*16,sz=TZ-4+r*4.5;box(8,.28,1.6,0x6a3f8f,sx,.5,sz);box(8,.9,.28,0x58327a,sx,.5,sz-.85);[-3.8,-1.3,1.3,3.8].forEach(a=>box(.14,.5,1.2,0x333,sx+a,0,sz));[-4,-2,0,2,4].forEach(a=>box(.12,.35,1.4,0x3a2150,sx+a,.78,sz));sol(sx,sz,4,.9,.78)}
+ for(let k=0;k<5;k++)for(let r=0;r<2;r++)box(3,.15,.7,0xfff6d0,-48+k*24,12.8,TZ-6+r*10);[1,-1].forEach(mezz);
  box(70,3,3,0x4a4036,0,0,TZ-9);
  for(let k=0;k<5;k++){box(3.6,2.2,.3,0x15202a,-56+k*28,5,TZ-11.4);box(3,1.6,.1,0x4a9be8,-56+k*28,5.3,TZ-11.2)}
  box(10,4,.5,0x111,20,6,TZ-11.3);box(8,.6,.2,0xd02020,20,7.7,TZ-11.0);
@@ -111,11 +153,11 @@ put('stairs1',-63,PZ+10,3.2,6,0,()=>stairs(-63,PZ+10.3,Math.PI),true,true);
 put('stairs2',22,PZ+10,3.2,6,0,()=>stairs(22,PZ+10.3,Math.PI),true,true);
 
 /* ---------- fixed landmarks ---------- */
-put('tower',16,102,6,6,0,()=>{box(5,26,5,0xd8d0bc,16,0,102);box(6.4,1.2,6.4,0x6e6a60,16,26,102);box(8.4,4.6,8.4,0x1f2f3a,16,27.2,102,null,.85);box(9.4,.8,9.4,0x666666,16,31.8,102);cyl(.2,8,0x555,16,36,102)});
+put('tower',16,102,6.4,6.4,0,()=>tower(16,102),false);
 put('unfinished',118,-72,16,9,0,()=>{for(let f=0;f<4;f++)box(30,.8,16,0xa9a69c,118,f*6,-72);
  for(let x=0;x<=30;x+=10)for(let z=0;z<=16;z+=8)box(1.2,24,1.2,0x9a978d,103+x,0,-80+z);
  box(31,.4,.4,0xbca36a,118,24,-72);box(31,.4,.4,0xbca36a,118,12,-64.2)},false);
-put('hangar1',-25,100,21,9,0,()=>hangar(-25,100));put('hangar2',60,100,21,9,0,()=>hangar(60,100));
+put('hangar1',-25,100,21,9,0,()=>hangar(-25,100),false);put('hangar2',60,100,21,9,0,()=>hangar(60,100),false);
 /* السير: طالع من الأرض لحد منصة فوق (ارتفاع 5م). اللاعب يقدر يطلعه (MP.gh)، والسير بيشده لفوق (MP.belt)، والشرايط الصفرا بتتحرك لفوق */
 const RT={f:13.7,h:-22.7,p:-26.7,tn:5/36.4,hw:2.4,spd:3.2};
 RT.th=Math.atan(RT.tn);RT.top=.15+(RT.f-RT.h)*RT.tn;
@@ -233,7 +275,16 @@ solids.push([-159,-157,-118,118],[157,159,-118,118],[-159,159,117,119],[-159,159
   TRC.airport = [[-100, 12], [100, 12]];
   window.__airportSkipped = skipped;
   const rl = (r, x, z) => { const c = Math.cos(r.yw), s = Math.sin(r.yw), dx = x - r.cx, dz = z - r.cz; return [dx * c - dz * s, dx * s + dz * c, c, s]; };
-  P.gh = (x, z) => { for (const r of RMP) { const [lx, lz] = rl(r, x, z); if (Math.abs(lx) <= RT.hw && lz <= RT.f && lz >= RT.p) return rampH(lz); } return 0; };   // ارتفاع الأرض: السير والمنصة
+  /* ارتفاع الأرض للداخليات: سلم+بلكونة الترمينال (5م) وسلم البرج الحلزوني (24م) */
+  const EXH = (x, z) => {
+    for (const sx of [1, -1]) { const u = x * sx;
+      if (u >= -71.5 && u <= -62 && z >= TZ - 11.5 && z <= TZ) return 5;
+      if (u >= -71.5 && u <= -67.5 && z > TZ && z < TZ + 9) return 5 * (TZ + 9 - z) / 9; }
+    const dx = x - 16, dz = z - 102, m = Math.max(Math.abs(dx), Math.abs(dz));
+    if (m > 5.5) return 0; if (m < 2.5) return 24;
+    let t = Math.atan2(dz, dx); if (t < 0) t += 6.2832; return t < .698 ? 0 : 24 * Math.min(1, (t - .698) / 5.135);
+  };
+  P.gh = (x, z) => { for (const r of RMP) { const [lx, lz] = rl(r, x, z); if (Math.abs(lx) <= RT.hw && lz <= RT.f && lz >= RT.p) return rampH(lz); } return EXH(x, z); };   // ارتفاع الأرض: السير والمنصة
   P.belt = (pos, dt) => { for (const r of RMP) { const [lx, lz, c, s] = rl(r, pos.x, pos.z); if (Math.abs(lx) <= RT.hw - .1 && lz <= RT.f && lz > RT.h + .3) { pos.x -= s * RT.spd * dt; pos.z -= c * RT.spd * dt; } } };   // السير بيشدك لفوق
 
   /* ---------- حركة: نار + دخان + مروحة الهليكوبتر ---------- */
