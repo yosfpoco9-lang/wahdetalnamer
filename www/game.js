@@ -62,18 +62,7 @@ const lamp=(x,z)=>{const g=MD.lamp();{const gs=new THREE.Sprite(new THREE.Sprite
 for(let i=0,n=0;n<20&&i<300;i++){const x=(rnd()-.5)*150,z=(rnd()-.5)*150;rnd();if(!fr(x,z,4))continue;n++;rnd()}
 for(let i=0,n=0;n<10&&i<300;i++){const x=(rnd()-.5)*150,z=(rnd()-.5)*150;if(!fr(x,z,2))continue;n++}}
 const airKids=[],airOB=[],airOM=[];
-// ===== خريطة حظيرة الطائرات (مغلقة) =====
-const hgG=new THREE.Group();S.add(hgG);TG=hgG;
-{const wt2=cvt(64,128,x=>{x.fillStyle='#656b6e';x.fillRect(0,0,64,128);for(let i=0;i<64;i+=8){x.fillStyle=i%16?'rgba(0,0,0,.2)':'rgba(255,255,255,.09)';x.fillRect(i,0,4,128)}x.fillStyle='#e8c33a';x.fillRect(0,104,64,5);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,109,64,3)});wt2.wrapS=wt2.wrapT=THREE.RepeatWrapping;wt2.repeat.set(20,1);const hm=new THREE.MeshLambertMaterial({map:wt2}),H=16;blk(82,H,1,0,-40,hm);blk(82,H,1,0,40,hm);blk(1,H,82,-40,0,hm);blk(1,H,82,40,0,hm);blk(82,.8,82,0,0,mat(0x4a4f52),{y:H,nc:1});
-const ft=new THREE.CanvasTexture(concC(QN().ct,'#767b7a',0));ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(10,10);ft.anisotropy=4;const f=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshPhongMaterial({map:ft,bumpMap:ft,bumpScale:.7,specular:0x1c1c1c,shininess:16}));[-22,22].forEach(x=>{const l=new THREE.PointLight(0xfff0d0,.7,45);l.position.set(x,13,0);hgG.add(l)});f.rotation.x=-Math.PI/2;f.position.y=.03;f.receiveShadow=true;hgG.add(f);
-for(let i=-3;i<=3;i++)blk(82,.6,.8,0,i*12,mat(0x2c3033),{y:H-.7,nc:1});
-for(let i=-2;i<=2;i++){const l=new THREE.Mesh(new THREE.BoxGeometry(70,.1,.9),new THREE.MeshBasicMaterial({color:0xfff2cf}));l.position.set(0,H-.9,i*12+3);hgG.add(l)}
-blk(.5,.04,76,-10,0,stripeM,{nc:1});blk(.5,.04,76,10,0,stripeM,{nc:1});
-const jt=(px,pz)=>{const g=MD.fighter();fin(g,px,pz);OB.push(...fjOB(px,pz))};
-jt(0,0);jt(-2,-24);
-[[-26,-8,0],[-26,6,0],[26,8,0],[26,-6,0],[-12,18,1],[12,-18,1],[-30,-28,1],[30,28,1],[0,30,0],[0,-32,0],[-14,-12,1],[14,12,1]].forEach((c,i)=>{const w=c[2]?2.4:6,d=c[2]?6:2.4;blk(w,2.6,d,c[0],c[1],ctn(pal[i%5]));if(i%3==0)blk(w,2.6,d,c[0],c[1],ctn(pal[(i+2)%5]),{y:2.6,nc:1})});
-[[-6,12],[8,-10],[-18,2],[18,-4],[-4,-14],[6,16]].forEach(c=>blk(1.4,1.4,1.4,c[0],c[1],crM))}
-TG=null;const hgOB=OB.splice(0),hgOM=OM.splice(0);
+// خريطة حظيرة الطائرات بتتبني في hangar.js (بتضيف MPS.hangar) — زي المطار والصحرا
 // ===== خريطة الميناء (حاويات + ونشات + سفينة) =====
 const pdG=new THREE.Group();S.add(pdG);TG=pdG;
 const pdBg=cvt(2,256,x=>{const q=x.createLinearGradient(0,0,0,256);q.addColorStop(0,'#35527f');q.addColorStop(.55,'#e39a5c');q.addColorStop(1,'#f2cf9a');x.fillStyle=q;x.fillRect(0,0,2,256)});
@@ -122,7 +111,6 @@ for(let s=10;s<=170;s+=10){const t=s/B.v,b=o.clone().addScaledVector(d,s);b.y+=4
 if(b.y<0&&a.y>=0){const f=a.y/(a.y-b.y);return{point:a.clone().lerp(b,f),object:{userData:{}}}}a=b}return null}
 // ===== صناديق الذخيرة: صندوق عند قاعدة كل فريق، والتاني مرسوم بنفس الأبعاد بالضبط عكس الخريطة =====
 const CRC={airport:[[-48,50],[-44,44],[-52,40],[-40,56],[-36,48],[-56,44]],
-hangar:[[-22,20],[-18,24],[-24,14],[-14,26],[-20,10]],
 port:[[-38,40],[-34,44],[-40,34],[-44,36],[-30,38]]};
 const AMC=[0,1].map(()=>{const g=new THREE.Group(),ct=cvt(128,64,x=>{x.fillStyle='#4f5d3a';x.fillRect(0,0,128,64);x.strokeStyle='#2b3320';x.lineWidth=4;x.strokeRect(2,2,124,60);x.fillStyle='#e8c33a';x.fillRect(0,26,128,3);x.fillStyle='#f2f2e6';x.font='bold 18px sans-serif';x.textAlign='center';x.fillText('AMMO',64,22);for(let i=0;i<5;i++){x.fillStyle='#d9aa3a';x.fillRect(20+i*20,36,8,18);x.fillStyle='#b8442a';x.fillRect(20+i*20,32,8,5)}});
 const body=new THREE.Mesh(new THREE.BoxGeometry(1.6,1,1),new THREE.MeshLambertMaterial({map:ct}));body.position.y=.5;body.castShadow=body.receiveShadow=true;g.add(body);
@@ -142,7 +130,7 @@ function ammoUpdate(dt){for(const c of AMC){if(!c.g.visible)continue;if(c.cd>0){
 if(dead||st!='play')continue;if(Math.hypot(pos.x-c.x,pos.z-c.z)<2.6&&(LD.some(i=>res[i]<W[i].mag*3||ammo[i]<=0)||gn<2)){ammo=W.map(x=>x.mag);res=W.map(x=>x.mag*5);gn=2;c.cd=25;c.beam.visible=c.ring.visible=false;feed('📦 تم تعبئة الذخيرة');xp('+ذخيرة');window.SFX&&SFX.pickup();try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}}}}
 // ===== العربيات (شبه الشاص): قيادة + رشاش خلفي لا ينتهي + تدمير بصاروخ أو قنبلتين =====
 let vm=0,vNear=null,drvT=0;const VEH=[],_tw=new THREE.Vector3(),_mz=new THREE.Vector3(),TZ=1.25;BAL[8]={v:520,z:70};
-const TRC={airport:[[-22,28],[28,-24]],hangar:[[-22,14],[22,-14]],port:[[-30,-10],[30,12]]};
+const TRC={airport:[[-22,28],[28,-24]],port:[[-30,-10],[30,12]]};
 const TRM={},tmt=(c,sh)=>TRM[c+'_'+sh]||(TRM[c+'_'+sh]=new THREE.MeshPhongMaterial({color:c,shininess:sh==null?30:sh,specular:0x333333}));
 const charM=new THREE.MeshLambertMaterial({color:0x1b1a18}),glsM=new THREE.MeshPhongMaterial({color:0x1d2b33,shininess:120,specular:0x99aabb}),lampM=new THREE.MeshBasicMaterial({color:0xf5efd6});
 const BV=$('bv');
@@ -274,8 +262,7 @@ const VK=[0,1].map(()=>{const d=document.createElement('div');d.className='fmk';
 function vehMarks(){VEH.forEach((v,i)=>{const d=VK[i];if(!d)return;if(st!='play'||dead||vm||zoom||v.dead){d.style.display='none';return}_v.set(v.x,3.4,v.z).project(C);const dist=Math.hypot(pos.x-v.x,pos.z-v.z),on=dist<45&&_v.z<1&&Math.abs(_v.x)<1&&Math.abs(_v.y)<1;d.style.display=on?'block':'none';if(on){d.style.left=(_v.x*.5+.5)*innerWidth+'px';d.style.top=(-_v.y*.5+.5)*innerHeight+'px';d.textContent='🚙 '+Math.round(dist)+'م'}});for(let i=VEH.length;i<VK.length;i++)VK[i].style.display='none'}
 function vehMM(){for(const v of VEH){const c=Math.cos(v.th),s=Math.sin(v.th);mx.fillStyle=v.dead?'#555':'#ffd24a';mx.beginPath();[[-1.6,-4],[1.6,-4],[1.6,4],[-1.6,4]].forEach((p,i)=>{const x=v.x+p[0]*c+p[1]*s,z=v.z-p[0]*s+p[1]*c;i?mx.lineTo(x,z):mx.moveTo(x,z)});mx.closePath();mx.fill()}}
 const MPS={airport:{n:'المطار',b:157,bz:117,a:[-128,-8],e:[128,-8],r:10,s:[0,0],y:-Math.PI/2,ob:airOB,om:airOM,bg:S.background,fog:new THREE.Fog(0xe6e0d2,90,350),hi:.95,si:.9,sp:1.3,far:480},
-hangar:{n:'حظيرة الطائرات',b:37,a:[-28,28],e:[28,-28],r:5,s:[0,20],y:-Math.PI/4,ob:hgOB,om:hgOM,bg:new THREE.Color(0x1b2024),fog:new THREE.Fog(0x1b2024,25,80),hi:1.15,si:.12},
-port:{n:'الميناء',b:60,a:[-46,46],e:[46,-46],r:7,s:[0,0],y:-Math.PI/4,ob:pdOB,om:pdOM,bg:pdBg,fog:new THREE.Fog(0xd9a77a,30,115),hi:.85,si:.7}};let MP=MPS.airport;const HL=hgG.children.filter(c=>c.isPointLight);window.applyMapQ=()=>{const n=QN().hl;HL.forEach((l,i)=>l.visible=i<n)};
+port:{n:'الميناء',b:60,a:[-46,46],e:[46,-46],r:7,s:[0,0],y:-Math.PI/4,ob:pdOB,om:pdOM,bg:pdBg,fog:new THREE.Fog(0xd9a77a,30,115),hi:.85,si:.7}};let MP=MPS.airport;
 
 // ===== تحسين بيئة الخرايط: بقع وعلامات على الأرض + أشجار وتلال بعيدة + رصيف بعيد + موج الميناء + بقع نور الحظيرة =====
 const mgv=items=>{const P=[],N=[],C=[];for(const it of items){const ge=it[0].clone();ge.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(it[2]||0,it[3]||0,it[4]||0),new THREE.Quaternion().setFromEuler(new THREE.Euler(it[5]||0,it[6]||0,it[7]||0)),new THREE.Vector3(it[8]||1,it[9]||1,it[10]||1)));const ng=ge.index?ge.toNonIndexed():ge,pa=ng.attributes.position.array,na=ng.attributes.normal.array,cl=new THREE.Color(it[1]);for(let i=0;i<pa.length;i++){P.push(pa[i]);N.push(na[i])}for(let i=0;i<pa.length/3;i++)C.push(cl.r,cl.g,cl.b)}const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(P,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));r.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return r};
@@ -286,7 +273,7 @@ x.lineCap='round';for(let i=0;i<16;i++){x.strokeStyle='rgba(12,12,12,'+(.1+dr()*
 for(let i=0;i<26;i++){x.strokeStyle='rgba(0,0,0,'+(.18+dr()*.2)+')';x.lineWidth=1;let px=dr()*sz,py=dr()*sz;x.beginPath();x.moveTo(px,py);for(let k=0;k<7;k++){px+=(dr()-.5)*sz*.04;py+=(dr()-.5)*sz*.04;x.lineTo(px,py)}x.stroke()}
 const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
 function decalPlane(w,y,rep,dark){const t=decalTex(QN().dt,dark);t.repeat.set(rep,rep);const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w),new THREE.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.rotation.x=-Math.PI/2;m.position.y=y;m.receiveShadow=true;m.renderOrder=1;return m}
-const dcA=new THREE.Group(),dcP=new THREE.Group(),dcH=new THREE.Group();S.add(dcA,dcP,dcH);
+const dcA=new THREE.Group(),dcP=new THREE.Group();S.add(dcA,dcP);
 // المطار: بقع وزيوت وشروخ + غابة وتلال بعيدة برّه السور (السور على ±158 × ±118)
 dcA.add(decalPlane(330,.012,3,'30,26,20'));
 {const it=[],cols=[0x3f6b3a,0x4d7a3f,0x35592f,0x56803f],bs=new THREE.SphereGeometry(.9,6,5),hl=new THREE.SphereGeometry(1,10,6);
@@ -306,10 +293,7 @@ dock(1);dock(0);
 dcP.add(new THREE.Mesh(mgv(it),new THREE.MeshLambertMaterial({vertexColors:true})))}
 const rpT=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.lineCap='round';for(let i=0;i<170;i++){const px=dr()*256,py=dr()*256,l=6+dr()*16;x.strokeStyle='rgba(255,240,210,'+(.12+dr()*.2)+')';x.lineWidth=1+dr()*1.4;x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+l/2,py-2,px+l,py);x.stroke()}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(60,60);t.anisotropy=4;return t})();
 {const rip=new THREE.Mesh(new THREE.PlaneGeometry(600,600),new THREE.MeshBasicMaterial({map:rpT,transparent:true,depthWrite:false,opacity:.55}));rip.rotation.x=-Math.PI/2;rip.position.y=-.46;dcP.add(rip)}
-// الحظيرة: بقع زيت على الأرض + بقع إضاءة تحت اللمبات
-dcH.add(decalPlane(80,.045,1.5,'22,20,16'));
-{const t=cvt(128,128,x=>{const g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,238,200,.38)');g.addColorStop(.5,'rgba(255,230,185,.12)');g.addColorStop(1,'rgba(255,225,170,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
-for(const lx of[-22,22]){const m=new THREE.Mesh(new THREE.PlaneGeometry(36,36),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));m.rotation.x=-Math.PI/2;m.position.set(lx,.06,0);dcH.add(m)}}
+// الحظيرة: بقع الزيت وبقع الإضاءة وظلال التلامس بتتضاف في hangar.js
 
 // ===== تحسينات إضافية: عشب برّه سور المطار + سحب متحركة + هالات نور + رغوة موج الميناء =====
 {const sh=new THREE.Shape();sh.moveTo(-480,-420);sh.lineTo(480,-420);sh.lineTo(480,420);sh.lineTo(-480,420);sh.closePath();const ho=new THREE.Path();ho.moveTo(-159.5,-119.5);ho.lineTo(-159.5,119.5);ho.lineTo(159.5,119.5);ho.lineTo(159.5,-119.5);ho.closePath();sh.holes.push(ho);
@@ -328,8 +312,8 @@ const csT=(()=>{const c=document.createElement('canvas');c.width=c.height=128;co
 function contactShadows(list,y,grp){const P=[],U=[],I=[];let n=0;for(const b of list){if(b.hx<.6||b.hz<.6)continue;const w=(b.hx-.4)*2*1.9+2.5,d=(b.hz-.4)*2*1.9+2.5,x0=b.x-w/2,x1=b.x+w/2,z0=b.z-d/2,z1=b.z+d/2;P.push(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1);U.push(0,1,1,1,1,0,0,0);I.push(n,n+2,n+1,n,n+3,n+2);n+=4}
 if(!n)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
 const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:csT,transparent:true,depthWrite:false,opacity:.85,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.renderOrder=3;m.frustumCulled=false;grp.add(m)}
-contactShadows(airOB,.02,dcA);contactShadows(hgOB,.052,dcH);contactShadows(pdOB,.02,dcP);
-function loadMap(k){const m=MPS[k]||MPS.airport;MP=m;OB.length=0;OB.push(...m.ob);buildGrid(m.ob.length);buildMM(m);OM.length=0;OM.push(...m.om);airKids.forEach(o=>o.visible=m===MPS.airport);hgG.visible=m===MPS.hangar;pdG.visible=m===MPS.port;dcA.visible=m===MPS.airport;dcP.visible=m===MPS.port;dcH.visible=m===MPS.hangar;gr.visible=false;C.far=m.far||300;C.updateProjectionMatrix();sky.visible=m===MPS.airport;S.background=m.bg;S.fog=m.fog;hemi.intensity=m.hi;sun.intensity=m.si;rim.intensity=m.si*.35;DC.forEach(d=>S.remove(d));DC.length=0;dust.material.opacity=m===MPS.hangar?.55:.32;flare.visible=m!==MPS.hangar;flare.material.opacity=m===MPS.port?.7:.9;document.querySelectorAll('.mpn').forEach(e=>e.textContent=m.n);placeCrates(m);placeTrucks(m);applyTexQ();window.applyMapQ&&window.applyMapQ()}
+contactShadows(airOB,.02,dcA);contactShadows(pdOB,.02,dcP);
+function loadMap(k){const m=MPS[k]||MPS.airport;MP=m;OB.length=0;OB.push(...m.ob);buildGrid(m.ob.length);buildMM(m);OM.length=0;OM.push(...m.om);airKids.forEach(o=>o.visible=m===MPS.airport);pdG.visible=m===MPS.port;dcA.visible=m===MPS.airport;dcP.visible=m===MPS.port;gr.visible=false;C.far=m.far||300;C.updateProjectionMatrix();sky.visible=m===MPS.airport;S.background=m.bg;S.fog=m.fog;hemi.intensity=m.hi;sun.intensity=m.si;rim.intensity=m.si*.35;DC.forEach(d=>S.remove(d));DC.length=0;dust.material.opacity=.32;flare.visible=true;flare.material.opacity=m===MPS.port?.7:.9;document.querySelectorAll('.mpn').forEach(e=>e.textContent=m.n);placeCrates(m);placeTrucks(m);applyTexQ();window.applyMapQ&&window.applyMapQ()}
 loadMap('airport');
 /* شبكة مكانية للصناديق الثابتة: push بيفحص الخلايا اللي حوالين اللاعب بس + الصناديق المتحركة (عربيات/صناديق ذخيرة) */
 function buildGrid(n){NS=n;SGC=new Map();for(let i=0;i<n;i++){const b=OB[i],x0=Math.floor((b.x-b.hx-1.6)/GS),x1=Math.floor((b.x+b.hx+1.6)/GS),z0=Math.floor((b.z-b.hz-1.6)/GS),z1=Math.floor((b.z+b.hz+1.6)/GS);for(let a=x0;a<=x1;a++)for(let c=z0;c<=z1;c++){const k=a*4096+c;let l=SGC.get(k);if(!l)SGC.set(k,l=[]);l.push(b)}}}
@@ -651,7 +635,7 @@ C.position.set(pos.x+(ex-Math.sin(ty)*.4-pos.x)*e,.5+(ey-.5)*e,pos.z+(ez-Math.co
 sky.position.copy(C.position);C.rotation.y=(kcOn?kcYaw:yaw)+(Math.random()-.5)*shk*.05;shk*=Math.pow(.02,dt);flare.position.copy(C.position).addScaledVector(sunDir,220);sun.position.set(pos.x+30,50,pos.z+20);sun.target.position.set(pos.x,0,pos.z);
 gun.position.x=.24+Math.sin(performance.now()*.008)*.012*Math.min(m,1);gun.position.y=-.24+Math.abs(Math.sin(performance.now()*.008))*.012*Math.min(m,1);if(swT>0)swT-=dt;{const rd=rl>0?Math.sin(Math.max(0,Math.min(1,1-rl/W[w].rl))*Math.PI):0,sd=Math.max(0,swT)/.28;gun.position.y-=rd*.3+sd*sd*.35;gun.rotation.x=rd*.5+sd*.4;gun.rotation.z=-rd*.3}
 for(let i=DD.length-1;i>=0;i--){const o=DD[i];o.dt+=dt;deathAnim(o);if(o.dt>1.7){S.remove(o.g);freeMats(o.g);DD.splice(i,1)}}
-for(let i=PT.length-1;i>=0;i--){const m=PT[i];m.l-=dt;if(m.big){m.scale.setScalar(1+(.35-m.l)*14);m.material.opacity=Math.max(0,m.l*2)}else if(m.sm){m.position.addScaledVector(m.v,dt);m.scale.setScalar(m.s0*(1+(1-m.l/m.L)*2.2));m.material.opacity=.45*Math.max(0,m.l/m.L)}else if(m.v){m.v.y-=9*dt;m.position.addScaledVector(m.v,dt)}if(m.l<=0){S.remove(m);const fk=m.material.userData.k;if(fk)FXP[fk].push(m.material);PT.splice(i,1)}}C.rotation.x=(kcOn?kcP:pitch+(vm&&vm.mode=='drive'?-.2:0)+kick*.15)+(Math.random()-.5)*shk*.05;sky.rotation.y+=dt*.004;{const a=dsA,cx=C.position.x,cz=C.position.z,t=performance.now()*.0004;for(let i=0;i<DSN;i++){const k=i*3;a[k]+=Math.sin(t+i)*.12*dt;a[k+1]+=.04*dt;a[k+2]+=Math.cos(t*.8+i)*.12*dt;if(a[k]-cx>14)a[k]-=28;else if(a[k]-cx<-14)a[k]+=28;if(a[k+2]-cz>14)a[k+2]-=28;else if(a[k+2]-cz<-14)a[k+2]+=28;if(a[k+1]>9)a[k+1]=.3}dsG.attributes.position.needsUpdate=true}if(MP===MPS.hangar){const tt=performance.now()*.001;HL.forEach((l,i)=>l.intensity=.7+Math.sin(tt*2.3+i*2)*.03)}
+for(let i=PT.length-1;i>=0;i--){const m=PT[i];m.l-=dt;if(m.big){m.scale.setScalar(1+(.35-m.l)*14);m.material.opacity=Math.max(0,m.l*2)}else if(m.sm){m.position.addScaledVector(m.v,dt);m.scale.setScalar(m.s0*(1+(1-m.l/m.L)*2.2));m.material.opacity=.45*Math.max(0,m.l/m.L)}else if(m.v){m.v.y-=9*dt;m.position.addScaledVector(m.v,dt)}if(m.l<=0){S.remove(m);const fk=m.material.userData.k;if(fk)FXP[fk].push(m.material);PT.splice(i,1)}}C.rotation.x=(kcOn?kcP:pitch+(vm&&vm.mode=='drive'?-.2:0)+kick*.15)+(Math.random()-.5)*shk*.05;sky.rotation.y+=dt*.004;{const a=dsA,cx=C.position.x,cz=C.position.z,t=performance.now()*.0004;for(let i=0;i<DSN;i++){const k=i*3;a[k]+=Math.sin(t+i)*.12*dt;a[k+1]+=.04*dt;a[k+2]+=Math.cos(t*.8+i)*.12*dt;if(a[k]-cx>14)a[k]-=28;else if(a[k]-cx<-14)a[k]+=28;if(a[k+2]-cz>14)a[k+2]-=28;else if(a[k+2]-cz<-14)a[k+2]+=28;if(a[k+1]>9)a[k+1]=.3}dsG.attributes.position.needsUpdate=true}
 document.body.classList.toggle('zm',!!zoom);C.fov+=((zoom?(ZF[w]||11):75)-C.fov)*Math.min(1,dt*12);C.updateProjectionMatrix();marks();$('cx').style.visibility=(zoom||(vm&&vm.mode=='drive'))?'hidden':'visible';
 kick*=Math.pow(.001,dt);gun.position.z=-.55+kick*.3;
 if(knT>0){knT-=dt;if(knT<=0){KM.visible=false;GM.forEach((g,k)=>g.visible=k==w)}}if(flT>0){flT-=dt;if(flT<=0){fl.visible=false;mzS.visible=false;fLight.intensity=0}}
@@ -686,10 +670,13 @@ const foe=(T,dm,s)=>T.al?dmgAl(T.al,dm,s):hurt(dm,s);
 function nearT(p){let r=pos,bd=Math.hypot(pos.x-p.x,pos.z-p.z);for(const a of AL){const q=Math.hypot(a.g.position.x-p.x,a.g.position.z-p.z);if(q<bd){bd=q;r={x:a.g.position.x,z:a.g.position.z,al:a}}}return r}
 function mkAl(x,z){mk(x,z,pickNm(ALN,AL));const o=E.pop();AL.push(o);o.hp=8;o.cd=1;o.parts.forEach((p,i)=>{if(i==0||i==2||i==3||i==4||i==5||(i>=23&&i<=26)){p.material.map=ALCAMO;p.material.color.setHex(0xffffff);p.material.needsUpdate=true}if(i==7)p.material.color.setHex(0x1f3b57);if(i==14)p.material.color.setHex(0x3fa0ff)})}
 function dmgAl(a,d,s){if(a.veh)return;a.hp-=d;a.fl=.1;a.hf=1;a.parts.forEach(p=>p.material.emissive.setHex(0x992211));if(a.hp<=0&&AL.includes(a)){AL.splice(AL.indexOf(a),1);sB++;stat(a.nm,0).d++;if(s)stat(s.nm,1).k++;kill(s?s.nm:'العدو',s&&s.wp||'رشاش',a.nm,1);if(CT)ctfLose(a);a.dt=0;DD.push(a);at.push(3)}}
-function tdmStart(){dead=0;pk=0;dP=0;mt=1200;eT=0;ST={};stat('أنت',0);if(!NT.on){ALN.forEach(n=>stat(n,0));ENN.forEach(n=>stat(n,1))}['dth','eor','sbd'].forEach(i=>$(i).classList.add('hide'));sB=0;kills=0;iv=0;rt=0;gn=2;spawnQ=0;if(NT.on){NT.init();NT.spawnMe()}else{pos.x=MP.a[0];pos.z=MP.a[1];yaw=MP.y;for(let i=0;i<5;i++)mkAl(MP.a[0]-4+i*3.5,MP.a[1]-8+(i%2)*5);for(let i=0;i<6;i++){const a=i*1.05;mk(MP.e[0]+Math.cos(a)*MP.r,MP.e[1]+Math.sin(a)*MP.r,pickNm(ENN,E))}}rt=2.5;if(CT)ctfInit();feed(CT?'وضع العلم: أول فريق يحقق '+CW+' استيلاء':'بدأت المعركة: أول فريق يصل إلى '+WIN)}
+// أماكن ظهور البوتات (التوليد والاختيار في bots.js: 5 نقاط لكل فريق في ناحيته وبعيدة عن العلم). لو bots.js مش موجود نرجع للظهور القديم جنب القاعدة
+function botSpNew(){if(typeof BOT!='undefined'&&BOT.newSpawns)BOT.newSpawns()}
+function botSP(t,i){const p=typeof BOT!='undefined'&&BOT.spawnAt&&BOT.spawnAt(t,i);if(p)return p;if(!t)return[MP.a[0]+3+Math.random()*10,MP.a[1]-6+Math.random()*10];const a=i!=null?i*1.05:Math.random()*6.28,r=MP.r+(i!=null?0:2);return[Math.max(-MP.b,Math.min(MP.b,MP.e[0]+Math.cos(a)*r)),Math.max(-BZ(),Math.min(BZ(),MP.e[1]+Math.sin(a)*r))]}
+function tdmStart(){dead=0;pk=0;dP=0;mt=1200;eT=0;ST={};stat('أنت',0);if(!NT.on){ALN.forEach(n=>stat(n,0));ENN.forEach(n=>stat(n,1))}['dth','eor','sbd'].forEach(i=>$(i).classList.add('hide'));sB=0;kills=0;iv=0;rt=0;gn=2;spawnQ=0;if(NT.on){NT.init();NT.spawnMe()}else{pos.x=MP.a[0];pos.z=MP.a[1];yaw=MP.y;botSpNew();for(let i=0;i<5;i++)mkAl(...botSP(0,i));for(let i=0;i<6;i++)mk(...botSP(1,i),pickNm(ENN,E))}rt=2.5;if(CT)ctfInit();feed(CT?'وضع العلم: أول فريق يحقق '+CW+' استيلاء':'بدأت المعركة: أول فريق يصل إلى '+WIN)}
 function tdmUpdate(dt){iv-=dt;rt-=dt;mt-=dt;
-if(!NT.on&&E.length<6&&rt<=0){const a=Math.random()*6.28;mk(Math.max(-MP.b,Math.min(MP.b,MP.e[0]+Math.cos(a)*(MP.r+2))),Math.max(-BZ(),Math.min(BZ(),MP.e[1]+Math.sin(a)*(MP.r+2))),pickNm(ENN,E));rt=2}
-for(let i=at.length-1;i>=0;i--){at[i]-=dt;if(at[i]<=0){at.splice(i,1);mkAl(MP.a[0]+3+Math.random()*10,MP.a[1]-6+Math.random()*10)}}
+if(!NT.on&&E.length<6&&rt<=0){mk(...botSP(1),pickNm(ENN,E));rt=2}
+for(let i=at.length-1;i>=0;i--){at[i]-=dt;if(at[i]<=0){at.splice(i,1);mkAl(...botSP(0))}}
 if(NT.on)NT.tick(dt);
 for(const a of AL){if(a.veh||a.rp!=null)continue;let b=null,bd=1e9;for(const e of E){const q=Math.hypot(e.g.position.x-a.g.position.x,e.g.position.z-a.g.position.z);if(q<bd){bd=q;b=e}}
 const bp=b?b.g.position:null,mvg=BOT.step(a,dt,{team:0,T:bp,E:b,d:b?bd:1e9,G:CT?ctfGoal(a,0,bp,bd):null});

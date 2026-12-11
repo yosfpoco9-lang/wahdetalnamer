@@ -506,5 +506,47 @@ window.BOT = (function () {
     window.deathAnim = function (o) { if (o._tag) o._tag.visible = false; return death0(o); };
   }
 
-  return { begin, step, skin: applySkin, skins: SKINS };
+  /* ------------------------------------------------- أماكن ظهور البوتات */
+  // خمس نقاط لكل فريق: في ناحية الفريق بس (قبل نص الخريطة) وبعيدة عن علمه/قاعدته (على الأقل 20% من المسافة بين القاعدتين)،
+  // ومتفرّقة عن بعض ومش جوه أي مجسم. بتتولّد من جديد مع كل مباراة، وكل بوت يرجع للحياة بيظهر في واحدة منهم عشوائي.
+  const SPN = 5, SP = [[], []], spLast = [-1, -1];
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  function genSpawns(team) {
+    const B = team ? MP.e : MP.a, O = team ? MP.a : MP.e, D = hyp(O[0] - B[0], O[1] - B[1]) || 1, ux = (O[0] - B[0]) / D, uz = (O[1] - B[1]) / D;
+    const bxm = (MP.b || 60) - 4, bzm = (MP.bz || MP.b || 60) - 4, far0 = Math.max(10, D * .2), maxT = D * .42, lat = D * .3;
+    let cand = [], far = far0;
+    for (const fk of [1, .6, .3]) {                         // لو الخريطة ضيقة بنقلّل شرط البُعد خطوة خطوة
+      far = far0 * fk; cand = [];
+      for (let k = 0; k < 600 && cand.length < 70; k++) {
+        const t = rr(-D * .05, maxT), l = rr(-lat, lat), x = B[0] + ux * t - uz * l, z = B[1] + uz * t + ux * l;
+        if (Math.abs(x) > bxm || Math.abs(z) > bzm || hyp(x - B[0], z - B[1]) < far || blocked(x, z, 1.4)) continue;
+        cand.push([x, z]);
+      }
+      if (cand.length >= SPN) break;
+    }
+    const pick = [];
+    for (let S = Math.max(8, far * .6); pick.length < SPN && S >= 0; S -= 3)   // نبدأ بمسافة تفرقة كبيرة ونصغّرها لحد ما نكمّل 5
+      for (const c of shuffle(cand.slice())) if (pick.length < SPN && !pick.includes(c) && pick.every((p) => hyp(p[0] - c[0], p[1] - c[1]) >= S)) pick.push(c);
+    while (pick.length < SPN) pick.push([B[0] + ux * 6 + rr(-6, 6), B[1] + uz * 6 + rr(-6, 6)]);   // احتياطي: جنب القاعدة
+    return pick;
+  }
+  function newSpawns() { SP[0] = genSpawns(0); SP[1] = genSpawns(1); spLast[0] = spLast[1] = -1; }
+  // i = رقم النقطة (للتوزيع في أول المباراة) · من غيره = اختيار عشوائي (مش نفس النقطة مرتين ورا بعض ومش جنب اللاعب)
+  function spawnAt(team, i) {
+    if (!SP[team].length) newSpawns();
+    const L = SP[team];
+    let k;
+    if (i != null) k = i % L.length;
+    else {
+      const near = (j) => typeof pos !== "undefined" && hyp(L[j][0] - pos.x, L[j][1] - pos.z) < 12;
+      let idx = L.map((_, j) => j).filter((j) => j !== spLast[team] && !near(j));
+      if (!idx.length) idx = L.map((_, j) => j);
+      k = idx[(Math.random() * idx.length) | 0];
+    }
+    spLast[team] = k;
+    const r = i != null && i >= SPN ? 3 : 1.5, x = L[k][0] + rr(-r, r), z = L[k][1] + rr(-r, r);
+    return blocked(x, z, .8) ? [L[k][0], L[k][1]] : [x, z];
+  }
+
+  return { begin, step, skin: applySkin, skins: SKINS, newSpawns, spawnAt, spawns: () => SP };
 })();
