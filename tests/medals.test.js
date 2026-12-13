@@ -21,7 +21,7 @@ const kills = (n, wp, hs, d) => { for (let i = 0; i < n; i++) M.kill(wp || 'رش
 T('5 ندرات وكل ميدالية ليها عدّاد معروف وهدف موجب', () => {
   assert.strictEqual(Object.keys(M.rar).join(), 'c,r,g,l,t');
   for (const m of M.list) { assert.ok(m.k in M._c, m.id + ' ' + m.k); assert.ok(m.g > 0 && m.n && m.d && m.ic && M.rar[m.r]) }
-  assert.deepStrictEqual(Object.keys(M.rar).map((r) => M.list.filter((m) => m.r == r).length), [8, 8, 8, 8, 5]);
+  assert.deepStrictEqual(Object.keys(M.rar).map((r) => M.list.filter((m) => m.r == r).length), [12, 12, 12, 12, 7]);
   assert.strictEqual(new Set(M.list.map((m) => m.id)).size, M.list.length);
 });
 T('الصعوبة بتزيد مع الندرة لنفس العدّاد', () => {
@@ -72,7 +72,7 @@ T('كأس الأسطورة: بيتفتح تلقائيًا لما كل الأسط
   M.start(); M.die(); kills(1, 'سكين'); M.waves(15); M.kill('ضربة جوية'); for (const m of leg) assert.ok(M._u[m.id] || true);
   // اتأكد بالقوة: ارفع كل العدّادات وبعدين حدث واحد
   for (const m of M.list) if (m.r == 'l') M._c[m.k] = Math.max(M._c[m.k], m.g); M.kill('رشاش', 0, 5, 'x');
-  assert.strictEqual(M._c.legUnl, 8); assert.ok(M._u.t4, 'كأس الأسطورة'); assert.ok(w.__sfx.includes('t') && w.__sfx.includes('l'));
+  assert.strictEqual(M._c.legUnl, 12); assert.ok(M._u.t4, 'كأس الأسطورة'); assert.ok(w.__sfx.includes('t') && w.__sfx.includes('l'));
 });
 T('الـXP بتتضاف لكل ميدالية مفتوحة بقيمة ندرتها', () => {
   const want = M.list.filter((m) => M._u[m.id]).map((m) => M.rar[m.r].xp).sort((a, b) => a - b).join(); assert.strictEqual(xp.slice().sort((a, b) => a - b).join(), want);
@@ -83,3 +83,17 @@ T('الحفظ والاسترجاع بين الجلسات (والمفتوحة م�
   w2.MED.kill('رشاش', 0, 5, 'x'); assert.strictEqual(xl.length, 0, 'ولا ميدالية جديدة من قتلة واحدة');
 });
 T('تخزين بايظ ما يوقعش', () => { const w3 = boot({ tu_medals_v1: '{{bad' }, []); assert.strictEqual(w3.MED._c.kills, 0); const w4 = boot({ tu_medals_v1: JSON.stringify({ c: { kills: 'x', hs: -4 }, u: { zzz: 1, c1: 5 } }) }, []); assert.strictEqual(w4.MED._c.kills, 0); assert.strictEqual(w4.MED._c.hs, 0); assert.ok(w4.MED._u.c1 && !w4.MED._u.zzz) });
+
+// ===== كل كأس = مفتاح 🗝 =====
+T('الكأس بيدّي مفتاح، والميدالية العادية لأ', () => {
+  const keys = [], store2 = {}, xp2 = [];
+  const ls = { getItem: (k) => (k in store2 ? store2[k] : null), setItem: (k, v) => { store2[k] = String(v); } };
+  const ctx = require('vm').createContext({ localStorage: ls, JSON, Math, Object, Number, isFinite, Date, setTimeout: (f) => { f(); return 0 }, pos: { x: 0, z: 0 },
+    Prog: { addXp: (n) => xp2.push(n) }, Shop: { add() {}, addKey: (n) => keys.push(n), grandfatherKeys: () => 0 }, document: doc() });
+  ctx.window = ctx; ctx.SFX = { medal() {} };
+  require('vm').runInContext(src, ctx);
+  for (let i = 0; i < 25; i++) ctx.MED.kill('رشاش', false, 10, 'x'); // أول دم ... + كأس النمر (ستريك 25)
+  assert.ok(ctx.MED._u.t1, 'كأس النمر اتفتح');
+  assert.strictEqual(keys.length, 1);
+  assert.strictEqual(keys[0], 1);
+});
