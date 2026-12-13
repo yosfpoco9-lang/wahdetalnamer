@@ -290,6 +290,16 @@ export class Match {
       case 'vd':
         this.vehMsg(id, m);
         break;
+      case 'chat': {
+        // شات: رسالة نصية قصيرة بتتبعت لكل اللاعبين الحقيقيين (بحد أقصى رسالة كل 0.7 ثانية لكل لاعب)
+        const now = Date.now();
+        if (now - (me.ct || 0) < 700) return;
+        const x = String(m.x == null ? '' : m.x).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
+        if (!x) return;
+        me.ct = now;
+        this.sendAll({ t: 'cm', f: 0, n: me.name, tm: me.team, x });
+        break;
+      }
       case 'tr':
       case 'bm':
         if (this.pend.length < 300) this.pend.push(Object.assign({}, m, { f: id }));
