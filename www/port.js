@@ -337,4 +337,16 @@
     if (on) flare.material.opacity = 0.7; // شمس الغروب أهدى من المطار (.9)
   };
   if (MP === MPS.port) loadMap('port');
+
+  // تحريك الموج: تابع للميناء بس، وبيشتغل وهي ظاهرة
+  let _rt = performance.now();
+  (function rippleTick(now) {
+    const dt = Math.min(0.1, (now - _rt) / 1000 || 0);
+    _rt = now;
+    if (G.visible) {
+      rpT.offset.x += dt * 0.012;
+      rpT.offset.y += dt * 0.005;
+    }
+    requestAnimationFrame(rippleTick);
+  })(_rt);
 })();

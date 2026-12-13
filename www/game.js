@@ -3285,8 +3285,6 @@ let last = 0;
 function update(dt) {
   GRN.update(dt);
   document.body.classList.toggle('fj', !!(CFG.fj && st == 'play' && !vm));
-  rpT.offset.x += dt * 0.012;
-  rpT.offset.y += dt * 0.005;
   for (const c of CLD) {
     c.position.x += c.userData.v * dt;
     if (c.position.x > 260) c.position.x -= 520;
