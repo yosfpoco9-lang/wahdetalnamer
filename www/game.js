@@ -43,7 +43,7 @@ const crT=new THREE.CanvasTexture(cc);crT.anisotropy=4;
 const OB=[],OM=[];let NS=0,SGC=null,MMC=null;const GS=8;let TG=null;const AI0=S.children.length;
 const rnd=(()=>{let a=20261206;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();
 const cvt=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
-function blk(w,h,d,x,z,mt,o){o=o||{};if(mt&&mt.userData&&mt.userData.ct)mt=MD.ctA(mt.userData.ct,w>d);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mt);m.position.set(x,(o.y||0)+h/2,z);m.castShadow=m.receiveShadow=true;(TG||S).add(m);OM.push(m);if(!o.nc)OB.push({x,z,hx:w/2+.1,hz:d/2+.1,h:(o.y||0)+h});return m}
+function blk(w,h,d,x,z,mt,o){o=o||{};if(mt&&mt.userData&&mt.userData.ct)mt=MD.ctA(mt.userData.ct,w>d);const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mt);m.position.set(x,(o.y||0)+h/2,z);m.castShadow=m.receiveShadow=true;(TG||S).add(m);OM.push(m);if(!o.nc)OB.push({x,z,hx:w/2,hz:d/2,h:(o.y||0)+h});return m}
 function prt(g,geo,m,x,y,z,rx,rz){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);if(rx)o.rotation.x=rx;if(rz)o.rotation.z=rz;g.add(o);return o}
 function fin(g,px,pz){g.position.set(px,0,pz);g.traverse(o=>{if(o.isMesh){o.castShadow=true;OM.push(o)}});(TG||S).add(g)}
 const ctn=c=>MD.ctn(c),crM=MD.crateMat(),cnM=MD.concMat();
@@ -349,6 +349,18 @@ const arms=(g,r,l,re,le)=>{hand(g,r[0],r[1],r[2]);hand(g,l[0],l[1],l[2]);LB(g,[r
 const teeth=(g,n,z0,dz,y,c)=>{for(let i=0;i<n;i++)B(g,.036,.006,.012,0,y,z0+i*dz,c,40)};
 const guard=(g,y,z,len,c)=>{B(g,.012,.012,len,0,y,z,c,40);B(g,.012,.032,.012,0,y+.016,z-len/2,c,40);B(g,.008,.026,.01,0,y+.02,z-.005,0x0a0a0a,60)};
 
+// تفاصيل ميكانيكية خفيفة مشتركة، مع الحفاظ على عدد المجسمات المناسب للموبايل
+const weaponDetails=(g,i)=>{const M=0x15181b,R=0x080a0b,ME=0x252b2f,BR=0x57402a;
+if(i===0){B(g,.074,.012,.19,0,.052,.015,ME,80);B(g,.006,.026,.075,.041,.012,-.035,R,20);B(g,.012,.018,.025,-.049,-.035,.01,M,70);for(let k=0;k<5;k++)B(g,.004,.012,.018,.037,.008,-.28+k*.019,R,15);B(g,.064,.01,.006,0,-.09,.025,M,30)}
+else if(i===1){B(g,.075,.012,.16,0,.055,.06,ME,80);B(g,.006,.035,.08,.041,.01,.015,R,20);XC(g,.009,.07,.075,.075,.02,M,80);B(g,.014,.012,.035,.075,.078,.02,M,70);B(g,.07,.025,.11,0,.0,.23,BR,12)}
+else if(i===2){for(let k=0;k<5;k++){B(g,.004,.012,.018,.023,.014,-.12+k*.019,R,15);B(g,.004,.012,.018,-.023,.014,-.12+k*.019,R,15)}B(g,.006,.024,.055,.025,.015,-.045,R,20);Z(g,.008,.008,.025,0,.012,-.19,0xd09a35,100)}
+else if(i===3){for(let k=0;k<4;k++)B(g,.074,.006,.008,0,-.065,-.28+k*.025,0x261b12,20);B(g,.006,.028,.07,.04,.012,.06,R,20);Z(g,.022,.022,.025,0,.025,-.51,ME,60)}
+else if(i===4){B(g,.072,.012,.17,0,.065,.02,ME,80);B(g,.006,.04,.09,.045,.015,-.02,R,20);B(g,.012,.035,.16,0,.13,.02,M,70);for(let k=0;k<3;k++)B(g,.006,.024,.035,.045,0,-.22-k*.05,R,20)}
+else if(i===5){for(let k=0;k<3;k++)Z(g,.06,.06,.012,0,0,.25-k*.08,M,55);Z(g,.074,.05,.025,0,0,.425,R,30);Z(g,.018,.018,.018,0,0,-.565,0xb8bfc4,80)}
+else if(i===6){for(let k=0;k<3;k++){Z(g,.064,.064,.012,0,0,-.24-k*.1,0x4d5660,70);B(g,.012,.012,.06,.045,.02,-.24-k*.1,0xb87333,90)}LB(g,[-.045,.08,.03],[.045,.08,-.18],.008,.008,0xb87333,70)}
+else if(i===7){for(let k=0;k<2;k++)Z(g,.088,.088,.012,0,0,-.24-k*.12,0x646078,80);LB(g,[-.06,.06,.04],[-.06,.02,-.34],.008,.008,0x7770a0,50);LB(g,[.06,.06,.04],[.06,.02,-.34],.008,.008,0x7770a0,50)}
+else{B(g,.048,.01,.14,0,.06,-.015,M,100);B(g,.012,.025,.035,.045,.018,-.05,M,80);B(g,.012,.035,.025,0,.075,.075,M,80);SP(g,.012,0,.095,.075,M,80);for(let k=0;k<4;k++)B(g,.004,.012,.035,.022,-.08,.055+k*.018,BR,15,0,.2)}};
+
 const BLD=[
 // ---------- 0: الرشاش (كاربين بمنظار هولوغرافي) ----------
 g=>{const M=0x1b1d20,P=0x25282b,T=0x30343a;
@@ -460,7 +472,7 @@ B(g,.006,.03,.01,0,-.034,.015,P,40);guard(g,-.052,.0,.085,M);
 B(g,.042,.115,.07,0,-.095,.085,WD,15,-.22);B(g,.003,.09,.05,.022,-.095,.086,0x2a1a0e,10,-.22);B(g,.003,.09,.05,-.022,-.095,.086,0x2a1a0e,10,-.22);
 arms(g,[.0,-.1,.1],[-.05,-.12,.06],[.04,-.28,.6],[-.3,-.4,.5])}
 ];
-for(let i=0;i<9;i++){const g=new THREE.Group();BLD[i](g);g.visible=false;gun.add(g);GM.push(g)}
+for(let i=0;i<9;i++){const g=new THREE.Group();BLD[i](g);weaponDetails(g,i);g.visible=false;gun.add(g);GM.push(g)}
 }
 
 gun.position.set(.24,-.24,-.55);const fLight=new THREE.PointLight(0xffb040,0,8);fLight.position.set(0,0,-.6);gun.add(fLight);
