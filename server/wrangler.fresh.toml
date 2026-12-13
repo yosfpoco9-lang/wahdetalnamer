@@ -1,0 +1,13 @@
+# إعداد للحسابات الجديدة (التاني والتالت): migration واحدة بس.
+# الحساب الأول عنده تاريخ migrations قديم (Room اتمسحت)، فالحسابات الجديدة ما ينفعش تمشي عليه.
+name = "wahdat-relay"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[durable_objects.bindings]]
+name = "MATCH"
+class_name = "Match"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Match"]
