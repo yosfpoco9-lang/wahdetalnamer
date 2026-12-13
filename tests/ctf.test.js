@@ -1,10 +1,9 @@
-// وضع العلم أونلاين: المضيف هو المرجع (التقاط/إسقاط/إرجاع/استيلاء) وكل لاعب بيشوف «علمنا/علمهم» صح
+// وضع العلم في الواي فاي: المضيف (اللاعب) هو المرجع (التقاط/إسقاط/إرجاع/استيلاء) وكل لاعب بيشوف «علمنا/علمهم» صح
 const {mkWorld,pump,reset}=require('./sim.js');const assert=require('assert');
 reset();
-const H=mkWorld(0,'Host',0),A=mkWorld(1,'Ali',1),B=mkWorld(2,'Sara',0),Z=mkWorld(3,'Zed',0);
+const H=mkWorld(0,'Host',0),A=mkWorld(1,'Ali',1),B=mkWorld(2,'Sara',0);
 const P=[{id:0,name:'Host',team:0},{id:1,name:'Ali',team:1},{id:2,name:'Sara',team:0}];
-for(const x of [H,A,B,Z])x.L.players=P;
-H.L.online=true;
+for(const x of [H,A,B])x.L.players=P;
 const ALL=[H,A,B];
 H.run("selectedMode='ctf'");H.run('NT.hostGo()');pump();
 const frames=(n=8,ws=ALL)=>{for(let i=0;i<n;i++){for(const x of ws)if(x.get('NT.on'))x.run('tdmUpdate(.05)');pump()}};
@@ -46,17 +45,9 @@ T('موت الحامل: العلم وقع عند الكل',()=>{
 // Sara تلمس علمها الواقع فيرجع
 B.run(`pos.x=${HOME0[0]};pos.z=${HOME0[1]}`);frames(8);
 T('زميل لمس العلم الواقع: رجع القاعدة',()=>{assert.strictEqual(H.get('CF[0].atHome'),true);assert.strictEqual(B.get('CF[0].atHome'),true);assert.strictEqual(A.get('CF[1].atHome'),true)});
-// لاعب بيدخل متأخر وحامل العلم موجود
 A.run('hp=100;respawn()');frames(3);
 A.run(`pos.x=${HOME0[0]};pos.z=${HOME0[1]}`);frames(10);
-P.push({id:3,name:'Zed',team:0});H.run('NT.lateJoin({id:3,name:"Zed",team:0})');pump();
-frames(4,[H,A,B,Z]);
-T('اللاعب المتأخر شاف مين شايل العلم والنتيجة',()=>{
-  assert.strictEqual(Z.get('CT'),1);
-  assert.ok(Z.get("CF[0].c")&&Z.get("CF[0].c").nm==='Ali','Zed شايف علم فريقه مع Ali');
-  assert.strictEqual(Z.get('cB'),1,'Zed شايف نقطة العدو');
-});
 // 3 استيلاءات = نهاية الجولة
-for(let i=0;i<3;i++){A.run(`pos.x=${HOME1[0]};pos.z=${HOME1[1]}`);frames(8,[H,A,B,Z]);A.run(`pos.x=${HOME0[0]};pos.z=${HOME0[1]}`);frames(8,[H,A,B,Z])}
-A.run(`pos.x=${HOME1[0]};pos.z=${HOME1[1]}`);frames(10,[H,A,B,Z]);
+for(let i=0;i<3;i++){A.run(`pos.x=${HOME1[0]};pos.z=${HOME1[1]}`);frames(8,ALL);A.run(`pos.x=${HOME0[0]};pos.z=${HOME0[1]}`);frames(8,ALL)}
+A.run(`pos.x=${HOME1[0]};pos.z=${HOME1[1]}`);frames(10,ALL);
 T('الجولة خلصت لما فريق وصل 3',()=>{assert.strictEqual(H.get('st'),'over');assert.strictEqual(A.get('st'),'over');assert.ok(A.get('cA')>=3)});

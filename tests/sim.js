@@ -6,9 +6,10 @@ const netSrc=fs.readFileSync(path.join(ROOT,'www/net.js'),'utf8');
 function fn(name){const i=gameSrc.indexOf('function '+name+'(');if(i<0)throw new Error('no '+name);let j=gameSrc.indexOf('{',i),d=0,k=j,q=null;
  for(;k<gameSrc.length;k++){const c=gameSrc[k];if(q){if(c=='\\')k++;else if(c==q)q=null;continue}if(c=="'"||c=='"'||c=='`'){q=c;continue}if(c=='{')d++;else if(c=='}'){d--;if(!d)break}}
  return gameSrc.slice(i,k+1)}
-const REAL=['dmgE','tdmStart','tdmUpdate','respawn','stat','hurt','ctfInit','ctfPlace','ctfPick','ctfDrop','ctfReturn','ctfCap'].map(fn).join('\n');
+const REAL=['dmgE','dmgAl','tdmStart','tdmUpdate','respawn','stat','hurt','ctfInit','ctfPlace','ctfPick','ctfDrop','ctfReturn','ctfCap'].map(fn).join('\n');
 let queue=[];const worlds={};
-function mkWorld(id,name,team){
+function mkWorld(id,name,team,opts){
+ const SRV=opts&&opts.srv; // أونلاين على السيرفر: كل اللاعبين عملاء ورسائلهم رايحة للسيرفر
  const log=[];
  const ctx=vm.createContext({console,Math,JSON,Date,setTimeout,clearTimeout,Map,Set,Array,Object,Number,String,navigator:{vibrate(){}},__log:log});
  ctx.window=ctx;
@@ -28,6 +29,7 @@ function mkWorld(id,name,team){
  function push(){} function setCrh(){} function banner(){} function feed(t){__log.push('feed:'+t)} function xp(){} function mkAl_(){}
  function kill(k,wp,v,t){__log.push('kill:'+k+'>'+v+':'+t)} function spark(){} function anim(o,dt,mv){o.animMv=mv} function deathAnim(){} function ctfMeDied(){} function ctfInit(){} function ctfUpdate(){} function ctfHud(){}
  function drawMM(){} function los(){return null} function fmt(v){return v} function pickNm(l,a){return l[0]} function setW(){} function dArc(){}
+ function botSP(t,i=0){return t?[38-i,-38]:[-46+i,46]} function botSpNew(){} const BOT={step(){return 0}}; function ctfLose(){} function ctfGoal(){return null} function gold(){return ""} let at_=0;
  function endRound(){st='over';__log.push('endRound')} function showSb(){}
  const gun={visible:true};const S={remove(){},add(){}};
  function mk(x,z,nm){const g={position:V(x,0,z),rotation:{x:0,y:0,z:0},scale:{y:1},add(){}};const o={g,nm,hp:5,parts:[{material:{emissive:{setHex(){}}}}],fl:0,hf:0};E.push(o)}
@@ -37,8 +39,8 @@ function mkWorld(id,name,team){
  `);
  run(REAL);
  run(netSrc);
- const L={isHost:id===0,myId:id,players:null,
-  sendHost(o){queue.push({to:0,from:id,m:JSON.parse(JSON.stringify(o))})},
+ const L={isHost:SRV?false:id===0,myId:id,players:null,
+  sendHost(o){if(SRV)queue.push({to:'srv',srv:SRV,from:id,raw:JSON.stringify(o)});else queue.push({to:0,from:id,m:JSON.parse(JSON.stringify(o))})},
   sendTo(t,o){if(id!==0||t===0)return;queue.push({to:t,from:0,m:JSON.parse(JSON.stringify(o))})},
   sendAll(o,ex){if(id!==0)return;for(const p of L.players)if(p.id!==0&&p.id!==ex)queue.push({to:p.id,from:0,m:JSON.parse(JSON.stringify(o))})},
   setBusy(){},leave(){log.push('leave')}};
@@ -46,5 +48,5 @@ function mkWorld(id,name,team){
  worlds[id]={ctx,run,log,L,name,team,get:e=>run(e)};
  return worlds[id];
 }
-function pump(){let n=0;while(queue.length&&n++<10000){const q=queue.shift();const W_=worlds[q.to];if(!W_)continue;W_.ctx.__m=q.m;W_.ctx.__f=q.to===0?q.from:-1;W_.run('NT.onMsg(__m,__f)')}}
-module.exports={mkWorld,pump,worlds,reset(){queue=[];for(const k in worlds)delete worlds[k]}};
+function pump(){let n=0;while(queue.length&&n++<10000){const q=queue.shift();if(q.to==='srv'){q.srv.onMsg(q.from,q.raw);continue}const W_=worlds[q.to];if(!W_)continue;W_.ctx.__m=q.m;W_.ctx.__f=q.to===0?q.from:-1;W_.run('NT.onMsg(__m,__f)')}}
+module.exports={mkWorld,pump,worlds,queue:()=>queue,push:(x)=>queue.push(x),reset(){queue=[];for(const k in worlds)delete worlds[k]}};
