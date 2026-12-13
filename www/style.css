@@ -3299,13 +3299,15 @@ body.fj.lh #js {
   white-space: nowrap;
   text-align: center;
 }
-/* ترتيب ثابت للأزرار (اللعب الجماعي ← التقدم ← الإعدادات) مهما كان ترتيب تحميل الملفات */
-#lan-open { order: 1; }
-#online-open { order: 2; }
-#lg-open { order: 3; }
+/* ترتيب ثابت: اللعب (أونلاين ← أوفلاين ← مع صديق) فوق، والقوائم (العتاد ← الإعدادات ← الميداليات ← المتجر ← الدوري) في العمود الشمال */
+#online-open { order: 1; }
+#offline-open { order: 2; }
+#lan-open { order: 3; }
+#loadout-open { order: 1; }
+#cfg-open { order: 2; }
+#med-open { order: 3; }
 #shop-open { order: 4; }
-#med-open { order: 5; }
-#cfg-open { order: 6; }
+#lg-open { order: 5; }
 
 /* الجسم */
 #main-menu .tu-body {
@@ -3523,6 +3525,26 @@ body.fj.lh #js {
     gap: 8px;
   }
 }
+
+/* ===== توزيع القائمة الرئيسية: شاشة واحدة (أوفلاين/عتاد) + عمود أزرار على الشمال ===== */
+#main-menu .tu-body { grid-template-columns: 1fr 112px; }
+#main-menu .tu-mission-panel,
+#main-menu .tu-armory-panel { grid-column: 1; grid-row: 1; min-width: 0; }
+#main-menu .tu-body[data-view="offline"] .tu-armory-panel,
+#main-menu .tu-body[data-view="loadout"] .tu-mission-panel { display: none; }
+#main-menu .tu-rail { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; scrollbar-width: none; }
+#main-menu .tu-rail::-webkit-scrollbar { display: none; }
+#main-menu .tu-rail .tu-lan-btn { flex: 0 0 auto; width: 100%; min-height: 44px; margin: 0; padding: 4px 6px; border-radius: 8px; font-size: 12.5px; line-height: 1.25; white-space: normal; text-align: center; }
+#main-menu .tu-lan-btn.on { border-color: var(--tu-amber); color: var(--tu-amber); background: #e2a72e22; }
+#main-menu .tu-nav { justify-content: flex-start; }
+#main-menu .tu-nav .tu-lan-btn { max-width: 150px; }
+/* شاشة أوفلاين: الأوضاع يمين والخرايط شمال */
+#main-menu .tu-mission-body { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 6px 14px; align-content: start; }
+#main-menu #mode-selector { grid-column: 1; grid-row: 1 / span 2; }
+#main-menu .tu-mission-body .tu-sub-label { grid-column: 2; grid-row: 1; align-self: end; }
+#main-menu .tu-mission-body .tu-maps { grid-column: 2; grid-row: 2; grid-template-columns: repeat(2, 1fr); align-content: stretch; }
+#main-menu .tu-mission-body .tu-maps .tu-mode-btn { min-height: 60px !important; }
+@media (max-width: 700px) { #main-menu .tu-body { grid-template-columns: 1fr 96px; } #main-menu .tu-rail .tu-lan-btn { font-size: 11.5px; } }
 
 /* ===== الشات (net.js) ===== */
 #cht { position: fixed; z-index: 45; left: calc(env(safe-area-inset-left, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 136px); display: flex; gap: 6px; align-items: flex-start; direction: rtl; }

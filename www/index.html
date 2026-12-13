@@ -43,14 +43,14 @@
         <span class="tu-subtitle"><i class="tu-status-dot"></i>جاهز للانتشار</span>
       </div>
     </div>
-    <nav class="tu-nav" id="tu-nav" aria-label="القوائم">
-      <button type="button" id="lan-open" class="tu-lan-btn">👥 مع الأصدقاء</button>
+    <nav class="tu-nav" id="tu-nav" aria-label="اللعب">
       <button type="button" id="online-open" class="tu-lan-btn">🌐 أونلاين</button>
-      <button type="button" id="cfg-open" class="tu-lan-btn">⚙️ الإعدادات</button>
+      <button type="button" id="offline-open" class="tu-lan-btn on">🎮 أوفلاين</button>
+      <button type="button" id="lan-open" class="tu-lan-btn">👥 مع صديق</button>
     </nav>
   </header>
 
-  <main class="tu-body">
+  <main class="tu-body" id="tu-body" data-view="offline">
     <aside class="tu-panel tu-mission-panel">
       <div class="tu-panel-head">
         <span class="tu-tag">01</span>
@@ -104,6 +104,7 @@
           <h2>التجهيز والتسليح</h2>
         </div>
         <div class="tu-head-actions">
+          <button type="button" id="ld-start" class="tu-att-btn">▶ ابدأ المهمة</button>
           <button type="button" id="att-open" class="tu-att-btn">🔧 الملحقات</button>
           <span class="tu-counter" id="weapon-count-badge">تم اختيار 2 / 2</span>
         </div>
@@ -193,6 +194,11 @@
       </div>
       </div>
     </section>
+
+    <aside class="tu-rail" id="tu-rail" aria-label="القوائم">
+      <button type="button" id="loadout-open" class="tu-lan-btn">🎒 العتاد</button>
+      <button type="button" id="cfg-open" class="tu-lan-btn">⚙️ الإعدادات</button>
+    </aside>
   </main>
 </section>
 

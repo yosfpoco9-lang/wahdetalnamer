@@ -102,3 +102,22 @@ document.querySelectorAll('.tu-mapb').forEach((b) => {
     selectedMap = b.dataset.map;
   });
 });
+
+// ===== شاشة القائمة: أوفلاين (المهمة العادية) / العتاد — واحدة بس ظاهرة في المرة =====
+(function () {
+  const body = document.getElementById('tu-body');
+  const bOff = document.getElementById('offline-open');
+  const bLd = document.getElementById('loadout-open');
+  if (!body || !bOff || !bLd) return;
+  function view(v) {
+    body.dataset.view = v;
+    bOff.classList.toggle('on', v === 'offline');
+    bLd.classList.toggle('on', v === 'loadout');
+  }
+  bOff.addEventListener('click', () => view('offline'));
+  bLd.addEventListener('click', () => view('loadout'));
+  // زرار بدء المهمة جوّه شاشة العتاد (نفس زرار «ابدأ المهمة»)
+  const st = document.getElementById('ld-start');
+  if (st) st.addEventListener('click', () => document.getElementById('start-game-btn').click());
+  view('offline');
+})();

@@ -366,7 +366,7 @@
     open.type = 'button';
     open.id = 'med-open';
     open.className = 'tu-lan-btn';
-    open.textContent = '🏅 الميداليات';
+    open.textContent = '🏅 الميداليات والكؤوس';
     const ref = document.getElementById('cfg-open');
     if (ref && ref.parentNode) ref.parentNode.insertBefore(open, ref);
     else document.body.appendChild(open);
