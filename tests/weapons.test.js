@@ -3,7 +3,7 @@ const vm = require('vm'), fs = require('fs'), path = require('path'), assert = r
 const ROOT = path.resolve(__dirname, '..'), DIR = path.join(ROOT, 'www/weapons');
 const T = (n, f) => { try { f(); console.log('PASS', n); } catch (e) { console.log('FAIL', n, '\n  ', e.message); process.exitCode = 1 } };
 const log = [], rec = (n) => (...a) => { log.push(n); return {} };
-const ctx = vm.createContext({ Math, JSON, THREE: { MeshBasicMaterial: function () { log.push('MBM') } }, GL: 0, SL: 0 });
+const ctx = vm.createContext({ Math, JSON, THREE: { MeshBasicMaterial: function () { log.push('MBM') }, Group: function () { this.add = () => {}; this.position = { set() {} }; this.rotation = {}; this.scale = {}; this.userData = {} } }, GL: 0, SL: 0 });
 ctx.window = ctx;
 const files = fs.readdirSync(DIR).filter((f) => f.endsWith('.js')).sort();
 for (const f of files) vm.runInContext(fs.readFileSync(path.join(DIR, f), 'utf8'), ctx, { filename: f });
@@ -24,7 +24,7 @@ T('كل سلاح: إحصائيات وباليستيات سليمة', () => {
 });
 T('التقريب: الرشاش والقناصة والـRPG بس (زي الأصل)', () => { assert.strictEqual(D.map((d, i) => d.zoom ? i : -1).filter((i) => i >= 0).join(), '0,1,5') });
 T('المجسم والتفاصيل بيتبنوا من غير ReferenceError (أي أداة ناقصة من TK هتبان هنا)', () => {
-  for (const d of D) { log.length = 0; d.build({}, TK); assert.ok(log.length > 10, d.id + ' build'); log.length = 0; d.details({}, TK); assert.ok(log.length > 0, d.id + ' details') }
+  for (const d of D) { log.length = 0; d.build({ add() {}, userData: {} }, TK); assert.ok(log.length > 10, d.id + ' build'); log.length = 0; d.details({ add() {}, userData: {} }, TK); assert.ok(log.length > 0, d.id + ' details') }
 });
 T('كل ملفات weapons متضافة في www/index.html قبل game.js', () => {
   const h = fs.readFileSync(path.join(ROOT, 'www/index.html'), 'utf8'), g = h.indexOf('src="game.js"');
