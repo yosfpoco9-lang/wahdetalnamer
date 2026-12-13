@@ -32,6 +32,10 @@ function mkWorld(id,name,team,opts){
  function botSP(t,i=0){return t?[38-i,-38]:[-46+i,46]} function botSpNew(){} const BOT={step(){return 0}}; function ctfLose(){} function ctfGoal(){return null} function gold(){return ""} let at_=0;
  function endRound(){st='over';__log.push('endRound')} function showSb(){}
  const gun={visible:true};const S={remove(){},add(){}};
+ // العربيات (مبسّطة): نفس أسماء game.js اللي net.js بيستخدمها
+ const VEH=[0,1].map(()=>({hp:1,dead:0,dr:0,gn:0,x:0,z:0,th:0,sp:0,g:{position:V(),rotation:{}},wh:[],tur:{rotation:{x:0,y:0}}}));let vkRx=0;
+ function vOcc(v){v.occ=v.dr||v.gn?1:0;return v.occ} function vObs(){} function mountDo(v,mode){if(vm||v.dead)return;vm={v,mode};if(mode=='gun')v.gn='me';else v.dr='me'}
+ function vehKill(v){if(v.dead)return;v.dead=1;v.dr=v.gn=0;__log.push('vkill'+(vkRx?'-rx':''))}
  function mk(x,z,nm){const g={position:V(x,0,z),rotation:{x:0,y:0,z:0},scale:{y:1},add(){}};const o={g,nm,hp:5,parts:[{material:{emissive:{setHex(){}}}}],fl:0,hf:0};E.push(o)}
  function mkAl(x,z){mk(x,z,'al');const o=E.pop();AL.push(o);o.hp=8}
  function tracer(a,b,c){__log.push('tracer')} function boom(p,X){__log.push('boom'+(X.nl?'-nl':''))}

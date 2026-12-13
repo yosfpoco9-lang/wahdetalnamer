@@ -135,4 +135,33 @@ x2.send({ t: 'h', to: x1.ws.id, d: 1e9, w: 'x' }); pump();
 T('ضرر أكبر من المسموح بيتتجاهل', () => { assert.ok(x1.get('hp') > 0); });
 const Y = new Match({}); Y.noTimer = true; let full = 0; for (let i = 0; i < 13; i++) { const w = { addEventListener() {}, send(d) { if (JSON.parse(d).why === 'full') full++; }, close() {} }; Y.accept(w); }
 T('السيرفر بيرفض اللاعب الـ13', () => { assert.strictEqual(full, 1); });
+
+// ---------- 9) العربيات ----------
+const Vh = room('airport', 'tdm'); const v1 = Vh.connect('Ali'), v2 = Vh.connect('Sara');
+const id1 = v1.ws.id, id2 = v2.ws.id;
+T('NT بيعرّف دوال العربية (من غيرها زرار الركوب بيفشل)', () => { for (const f of ['vehOk', 'vehSeat', 'vehLeave', 'vehSync']) assert.strictEqual(v1.get('typeof NT.' + f), 'function', f); });
+T('vehOk: العربية السليمة بس', () => { assert.strictEqual(v1.get('NT.vehOk(VEH[0],"drive")'), true); assert.strictEqual(v1.get('NT.vehOk(null,"drive")'), false); });
+v1.run('NT.vehSeat(0,0)'); pump();
+T('السيرفر سجّل Ali سواق وركّبه عنده', () => { assert.strictEqual(Vh.veh[0].dr, id1); assert.strictEqual(v1.get('vm&&vm.mode'), 'drive'); assert.strictEqual(v1.get('VEH[0].dr'), 'me'); });
+T('Sara شايفة المقعد مشغول بلاعب تاني', () => { assert.strictEqual(v2.get('VEH[0].dr'), 'net'); });
+v2.run('NT.vehSeat(0,0)'); pump();
+T('مقعد السواق المشغول مش بيتاخد', () => { assert.strictEqual(Vh.veh[0].dr, id1); assert.strictEqual(v2.get('vm'), 0); });
+v2.run('NT.vehSeat(0,1)'); pump();
+T('Sara ركبت على الرشاش', () => { assert.strictEqual(Vh.veh[0].gn, id2); assert.strictEqual(v2.get('vm&&vm.mode'), 'gun'); assert.strictEqual(v1.get('VEH[0].gn'), 'net'); });
+v1.run('VEH[0].x=12;VEH[0].z=-7;VEH[0].th=1.5;VEH[0].sp=9'); for (let i = 0; i < 10; i++) Vh.frame();
+T('مكان العربية وصل للسيرفر وللراكب التاني', () => { assert.strictEqual(Vh.veh[0].x, 12); assert.ok(Math.abs(v2.get('VEH[0].x') - 12) < 0.5, 'x=' + v2.get('VEH[0].x')); assert.ok(Math.abs(v2.get('VEH[0].th') - 1.5) < 0.1); });
+v2.run('VEH[0].tur.rotation.y=0.8;VEH[0].tur.rotation.x=0.2'); for (let i = 0; i < 6; i++) Vh.frame();
+T('اتجاه الرشاش وصل للسواق', () => { assert.ok(Math.abs(v1.get('VEH[0].tur.rotation.y') - 0.8) < 0.01); });
+const v3 = Vh.connect('Zed'); for (let i = 0; i < 4; i++) Vh.frame();
+T('اللاعب المتأخر شاف المقاعد ومكان العربية', () => { assert.strictEqual(v3.get('VEH[0].dr'), 'net'); assert.strictEqual(v3.get('VEH[0].gn'), 'net'); assert.ok(Math.abs(v3.get('VEH[0].x') - 12) < 0.5); });
+v1.run('vm=0;VEH[0].dr=0;NT.vehLeave(VEH[0],0)'); pump();
+T('نزول السواق فضّى المقعد عند الكل', () => { assert.strictEqual(Vh.veh[0].dr, 0); assert.strictEqual(v2.get('VEH[0].dr'), 0); });
+v1.run('VEH[0].hp=0.4;NT.vehSync(VEH[0])'); pump();
+T('ضرر العربية وصل للباقي', () => { assert.strictEqual(v2.get('VEH[0].hp'), 0.4); });
+v1.run('VEH[0].hp=0;VEH[0].dead=1;NT.vehSync(VEH[0])'); pump();
+T('تدمير العربية: Sara نزلت منها والباقي شافوها اتدمرت', () => { assert.strictEqual(v3.get('VEH[0].dead'), 1); assert.ok(v3.log.includes('vkill-rx')); assert.strictEqual(Vh.veh[0].gn, 0); });
+v3.run('NT.vehSeat(0,0)'); pump();
+T('العربية المدمّرة ما حدش يركبها', () => { assert.strictEqual(v3.get('vm'), 0); });
+v2.ws.close(); Vh.drop(id2, v2.ws);
+T('خروج راكب بيفضّي مقعده', () => { const x = new Match({}); x.noTimer = true; assert.ok(x.vehFree); });
 console.log(ok + ' passed');
