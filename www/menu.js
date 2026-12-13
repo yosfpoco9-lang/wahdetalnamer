@@ -1,37 +1,25 @@
-const weaponNames = {
-  rifle: "الرشاش",
-  sniper: "القناصة",
-  pistol: "المسدس",
-  shotgun: "الشوزن",
-  lmg: "الرشاش الخفيف",
-  rpg: "القاذف الصاروخي",
-  tesla: "مدفع تسلا",
-  grav: "قاذف الجاذبية",
-  revolver: "ريفولفر ماغنوم .357"
-};
+let selectedMode = 'tdm';
+let selectedWeapons = ['rifle', 'sniper'];
 
-let selectedMode = "tdm";
-let selectedWeapons = ["rifle", "sniper"];
-
-const modeButtons = document.querySelectorAll(".tu-mode-btn:not(.tu-mapb)");
-const weaponCards = document.querySelectorAll(".tu-weapon-card");
-const countBadge = document.getElementById("weapon-count-badge");
+const modeButtons = document.querySelectorAll('.tu-mode-btn:not(.tu-mapb)');
+const weaponCards = document.querySelectorAll('.tu-weapon-card');
+const countBadge = document.getElementById('weapon-count-badge');
 
 function refreshWeaponUI() {
   weaponCards.forEach((card) => {
     const key = card.dataset.weapon;
     const idx = selectedWeapons.indexOf(key);
-    const slotTag = card.querySelector(".tu-weapon-slot");
+    const slotTag = card.querySelector('.tu-weapon-slot');
 
     if (idx === 0) {
-      card.classList.add("selected");
-      slotTag.textContent = "أساسي";
+      card.classList.add('selected');
+      slotTag.textContent = 'أساسي';
     } else if (idx === 1) {
-      card.classList.add("selected");
-      slotTag.textContent = "ثانوي";
+      card.classList.add('selected');
+      slotTag.textContent = 'ثانوي';
     } else {
-      card.classList.remove("selected");
-      slotTag.textContent = "";
+      card.classList.remove('selected');
+      slotTag.textContent = '';
     }
   });
 
@@ -39,15 +27,15 @@ function refreshWeaponUI() {
 }
 
 modeButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    modeButtons.forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
+  btn.addEventListener('click', () => {
+    modeButtons.forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
     selectedMode = btn.dataset.mode;
   });
 });
 
 weaponCards.forEach((card) => {
-  card.addEventListener("click", () => {
+  card.addEventListener('click', () => {
     const key = card.dataset.weapon;
     const idx = selectedWeapons.indexOf(key);
 
@@ -64,18 +52,18 @@ weaponCards.forEach((card) => {
 });
 
 // زرار البدء: إخفاء القائمة (تشغيل المعركة نفسه في game.js: start())
-document.getElementById("start-game-btn").addEventListener("click", () => {
+document.getElementById('start-game-btn').addEventListener('click', () => {
   if (selectedWeapons.length < 2) return;
-  document.getElementById("main-menu").classList.add("hidden");
+  document.getElementById('main-menu').classList.add('hidden');
 });
 
 refreshWeaponUI();
 
-let selectedMap = "airport";
-document.querySelectorAll(".tu-mapb").forEach((b) => {
-  b.addEventListener("click", () => {
-    document.querySelectorAll(".tu-mapb").forEach((x) => x.classList.remove("active"));
-    b.classList.add("active");
+let selectedMap = 'airport';
+document.querySelectorAll('.tu-mapb').forEach((b) => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.tu-mapb').forEach((x) => x.classList.remove('active'));
+    b.classList.add('active');
     selectedMap = b.dataset.map;
   });
 });
