@@ -3580,30 +3580,55 @@ function update(dt) {
   const gb = $('bg');
   if (gb) gb.dataset.n = gn;
 }
+// شبكة أمان: أي خطأ جوه اللعبة كان بيوقف حلقة الرسم نهائيًا (= اللعبة تقف)، دلوقتي الحلقة بتكمل وبيظهر الخطأ على الشاشة
+let errN = 0,
+  errBox = null;
+function showErr(where, e) {
+  errN++;
+  try {
+    console.error(where, e);
+    if (!errBox) {
+      errBox = document.createElement('div');
+      errBox.style.cssText =
+        'position:fixed;left:6px;right:6px;bottom:6px;z-index:99999;background:rgba(160,0,0,.92);color:#fff;font:11px/1.4 monospace;padding:6px 8px;border-radius:8px;max-height:30vh;overflow:auto;direction:ltr;text-align:left;pointer-events:none';
+      document.body.appendChild(errBox);
+    }
+    const m = e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : String(e);
+    errBox.textContent = '[' + errN + '] ' + where + ': ' + (e && e.message ? e.message : '') + ' — ' + m;
+  } catch (_) {}
+}
+addEventListener('error', (ev) => showErr('error', ev.error || ev.message));
+addEventListener('unhandledrejection', (ev) => showErr('promise', ev.reason));
 function loop(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0);
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.066, (t - last) / 1000 || 0);
   last = t;
-  {
+  try {
     const v = st == 'play' ? 'flex' : 'none';
     if (pzS !== v) {
       pzS = v;
       $('pz').style.display = v;
     }
-  }
-  if (st == 'play') update(dt);
-  else if (st == 'over' && eT > 0) {
-    eT -= dt;
-    $('ecd').textContent = '00:' + String(Math.max(0, Math.ceil(eT))).padStart(2, '0');
-    if (eT <= 0) {
-      if (NT.on) NT.rematch();
-      else {
-        $('eor').classList.add('hide');
-        start();
+    if (st == 'play') update(dt);
+    else if (st == 'over' && eT > 0) {
+      eT -= dt;
+      $('ecd').textContent = '00:' + String(Math.max(0, Math.ceil(eT))).padStart(2, '0');
+      if (eT <= 0) {
+        if (NT.on) NT.rematch();
+        else {
+          $('eor').classList.add('hide');
+          start();
+        }
       }
     }
+  } catch (e) {
+    showErr('update', e);
   }
-  R.render(S, C);
-  requestAnimationFrame(loop);
+  try {
+    R.render(S, C);
+  } catch (e) {
+    showErr('render', e);
+  }
 }
 C.position.set(0, 1.6, 0);
 requestAnimationFrame(loop);

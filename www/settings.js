@@ -24,6 +24,8 @@ const CFG = (function () {
     if (!mob) return 'high';
     const mem = navigator.deviceMemory || 4,
       cr = navigator.hardwareConcurrency || 4;
+    // الآيفون مش بيعرّف deviceMemory، فنعتبره متوسط-خفيف: ظلال خفيفة وpixelRatio 1
+    if (/iPhone|iPad|iPod/i.test(ua) && !navigator.deviceMemory) return 'low';
     return mem <= 3 || cr <= 4 ? 'low' : 'med';
   }
   const c = {
