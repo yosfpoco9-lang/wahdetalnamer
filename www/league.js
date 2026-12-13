@@ -138,7 +138,7 @@ const League = (function () {
     b.type = 'button';
     b.id = 'lg-open';
     b.className = 'tu-lan-btn';
-    b.textContent = '🏆 دوري الأونلاين';
+    b.textContent = '🏆 الدوري';
     const ref = document.getElementById('shop-open') || document.getElementById('med-open') || document.getElementById('cfg-open');
     if (ref && ref.parentNode) ref.parentNode.insertBefore(b, ref);
     else document.body.appendChild(b);

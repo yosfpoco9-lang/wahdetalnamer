@@ -367,7 +367,7 @@ const Shop = (function () {
     btn.type = 'button';
     btn.id = 'shop-open';
     btn.className = 'tu-lan-btn';
-    btn.textContent = '🛒 المتجر والمستويات';
+    btn.textContent = '🛒 المتجر';
     const ref = document.getElementById('med-open') || document.getElementById('cfg-open');
     if (ref && ref.parentNode) ref.parentNode.insertBefore(btn, ref);
     else document.body.appendChild(btn);

@@ -20,6 +20,10 @@
   let pruneT = null,
     toastT = null;
   let busy = false; // المباراة شغالة: ممنوع انضمام جديد
+  let lobbyEnd = 0, // أونلاين: وقت انتهاء عدّاد الردهة (0 = مفيش عدّاد)
+    entering = false, // أونلاين: داس «ابدأ» وبيستنى السيرفر يدخّله
+    cdT = null,
+    live = false; // أونلاين: في مباراة شغالة (الزرار يبقى «دخول» بدل «ابدأ»)
 
   // ---------- أدوات ----------
   function toast(msg) {
@@ -114,15 +118,34 @@
         });
       $(t ? 'lan-cb' : 'lan-ca').textContent = count(t);
     });
-    $('lan-title').textContent =
-      (role === 'host' ? 'غرفتك — في انتظار اللاعبين' : 'داخل الغرفة') +
-      '';
     $('lan-total').textContent = players.length + ' / ' + MAX;
-    $('lan-shuffle').style.display = role === 'host' ? '' : 'none';
+    renderStart();
+  }
+  // زرار «ابدأ»: واي فاي = للمضيف بس وبعد ما يدخل لاعب تاني. أونلاين = ظاهر لكل اللي في الردهة دايمًا (وبيتحوّل لـ«دخول» لما المباراة تبدأ)،
+  // ومعاه عدّاد الـ30 ثانية لما يبقى فيها لاعبين اتنين أو أكتر. اللي بيدوس بيدخل المباراة هو بس.
+  function renderStart() {
     const st = $('lan-start');
+    if (mode === 'online' && role === 'client') {
+      $('lan-title').textContent = 'ردهة الانتظار — الباقي بوتات';
+      $('lan-shuffle').style.display = 'none';
+      st.style.display = '';
+      st.disabled = entering;
+      let txt = entering ? 'جاري الدخول…' : live ? 'دخول المباراة' : 'ابدأ المباراة';
+      if (!entering && lobbyEnd) txt += ' (تلقائي بعد ' + Math.max(0, Math.ceil((lobbyEnd - Date.now()) / 1000)) + ' ث)';
+      st.textContent = txt;
+      return;
+    }
+    $('lan-title').textContent = role === 'host' ? 'غرفتك — في انتظار اللاعبين' : 'داخل الغرفة';
+    $('lan-shuffle').style.display = role === 'host' ? '' : 'none';
     st.style.display = role === 'host' ? '' : 'none';
     st.disabled = players.length < 2;
     st.textContent = players.length < 2 ? 'ابدأ (محتاج لاعب تاني)' : 'ابدأ المباراة';
+  }
+  // عدّاد الردهة بيتحدّث محليًا كل نص ثانية من الوقت اللي السيرفر بعته
+  function syncCd(cd) {
+    lobbyEnd = typeof cd === 'number' && cd >= 0 ? Date.now() + cd * 1000 : 0;
+    clearInterval(cdT);
+    cdT = lobbyEnd ? setInterval(renderStart, 500) : null;
   }
   function renderRooms() {
     const box = $('lan-rooms');
@@ -277,6 +300,9 @@
       return;
     }
     joining = false;
+    entering = false;
+    live = false;
+    syncCd(-1);
     lastSrv = { map, mode, n };
     if (typeof selectedMap !== 'undefined') selectedMap = map;
     if (typeof selectedMode !== 'undefined') selectedMode = mode; // السيرفر بيبعت الخريطة والنوع في «go»
@@ -307,6 +333,9 @@
     clearTimeout(quickT);
     if (window.NT && NT.on) NT.quit(true); // الخروج أثناء المباراة بسبب الشبكة: نرجع للقائمة
     busy = false;
+    entering = false;
+    live = false;
+    syncCd(-1);
     if (Lan && role === 'host') Lan.stopHost();
     else if (Lan && role === 'client') Lan.disconnect();
     role = null;
@@ -345,6 +374,10 @@
     } else if (role === 'client' && m.t === 'lobby') {
       players = m.players || [];
       me.id = m.you;
+      if (mode === 'online') {
+        live = !!m.live;
+        syncCd(m.cd);
+      }
       renderRoom();
     } else if (role === 'client' && m.t === 'full') {
       leave('الغرفة ممتلئة');
@@ -476,6 +509,14 @@
       }
     });
     $('lan-start').addEventListener('click', () => {
+      if (mode === 'online') {
+        if (role === 'client' && !entering && Online) {
+          entering = true; // السيرفر بيدخّلك المباراة فورًا، والباقيين يفضلوا في الردهة لحد ما يدوسوا «دخول» أو العدّاد يخلص
+          Online.send({ data: JSON.stringify({ t: 'start' }) });
+          renderStart();
+        }
+        return;
+      }
       if (role === 'host' && players.length >= 2 && window.NT) NT.hostGo();
     });
     [LanBase, Online].forEach((T) => {

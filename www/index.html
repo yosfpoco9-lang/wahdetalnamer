@@ -35,16 +35,14 @@
       <div class="tu-emblem">★</div>
       <div class="tu-title-wrap">
         <h1 class="tu-title">وحدة النمر</h1>
-        <span class="tu-subtitle">TIGER UNIT // غرفة العمليات التكتيكية</span>
+        <span class="tu-subtitle"><i class="tu-status-dot"></i>جاهز للانتشار</span>
       </div>
     </div>
-    <button type="button" id="lan-open" class="tu-lan-btn">👥 مع الأصدقاء (واي فاي)</button>
-    <button type="button" id="online-open" class="tu-lan-btn">🌐 أونلاين</button>
-    <button type="button" id="cfg-open" class="tu-lan-btn">⚙️ الإعدادات</button>
-    <div class="tu-status-bar">
-      <span class="tu-status-dot"></span>
-      <span class="tu-status-text">الاتصال مؤمّن • جاهز للانتشار</span>
-    </div>
+    <nav class="tu-nav" id="tu-nav" aria-label="القوائم">
+      <button type="button" id="lan-open" class="tu-lan-btn">👥 مع الأصدقاء</button>
+      <button type="button" id="online-open" class="tu-lan-btn">🌐 أونلاين</button>
+      <button type="button" id="cfg-open" class="tu-lan-btn">⚙️ الإعدادات</button>
+    </nav>
   </header>
 
   <main class="tu-body">
@@ -54,6 +52,7 @@
         <h2>وضع العملية</h2>
       </div>
 
+      <div class="tu-mission-body">
       <div class="tu-mode-list" id="mode-selector">
         <button type="button" class="tu-mode-btn active" data-mode="tdm">
           <div class="tu-mode-top">
@@ -78,12 +77,13 @@
         </button>
       </div>
 
-      <div class="tu-sub-label">الخريطة</div>
+      <div class="tu-sub-label">اختار الخريطة</div>
       <div class="tu-mode-list tu-maps" id="map-selector">
-        <button type="button" class="tu-mode-btn tu-mapb active" data-map="airport"><div class="tu-mode-top"><span class="tu-mode-name">✈️ المطار</span></div></button>
-        <button type="button" class="tu-mode-btn tu-mapb" data-map="hangar"><div class="tu-mode-top"><span class="tu-mode-name">🏭 الحظيرة</span></div></button>
-        <button type="button" class="tu-mode-btn tu-mapb" data-map="port"><div class="tu-mode-top"><span class="tu-mode-name">⚓ الميناء</span></div></button>
-        <button type="button" class="tu-mode-btn tu-mapb" data-map="desert"><div class="tu-mode-top"><span class="tu-mode-name">🏜️ الصحرا</span></div></button>
+        <button type="button" class="tu-mode-btn tu-mapb active" data-map="airport"><div class="tu-mode-top"><span class="tu-mode-name"><i class="tu-map-ic">✈️</i>المطار</span></div></button>
+        <button type="button" class="tu-mode-btn tu-mapb" data-map="hangar"><div class="tu-mode-top"><span class="tu-mode-name"><i class="tu-map-ic">🏭</i>الحظيرة</span></div></button>
+        <button type="button" class="tu-mode-btn tu-mapb" data-map="port"><div class="tu-mode-top"><span class="tu-mode-name"><i class="tu-map-ic">⚓</i>الميناء</span></div></button>
+        <button type="button" class="tu-mode-btn tu-mapb" data-map="desert"><div class="tu-mode-top"><span class="tu-mode-name"><i class="tu-map-ic">🏜️</i>الصحرا</span></div></button>
+      </div>
       </div>
 
       <button type="button" id="start-game-btn" class="tu-start-btn">
