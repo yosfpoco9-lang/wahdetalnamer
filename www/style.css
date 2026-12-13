@@ -8,12 +8,18 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #cfe3f0;
+  background: #0b0f0c;
   font-family: Tajawal, system-ui, sans-serif;
   color: var(--ink);
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
+}
+html {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 canvas {
   display: block;

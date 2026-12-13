@@ -498,6 +498,8 @@ const NT = (function () {
 
   // ---------- الحلقة (من tdmUpdate) ----------
   function tick(dt) {
+    vehNetTick(dt);
+    vehSend(dt);
     if (A.isHost && CT) flagTick(dt);
     if (botHost()) botTick(dt);
     sendT -= dt;
@@ -559,6 +561,7 @@ const NT = (function () {
       return;
     }
     if (!A.on) return;
+    if (m.t === 'vo' || m.t === 'vp' || m.t === 'vt' || m.t === 'vd' || m.t === 'vsn') return onVeh(m);
     switch (m.t) {
       case 's':
         if (A.isHost && Array.isArray(m.s)) {
@@ -673,6 +676,149 @@ const NT = (function () {
     }
   }
 
+  // ---------- العربيات (أونلاين) ----------
+  // السيرفر هو المرجع للمقاعد والصحة. أنا لما أركب بطلب مقعد {vs} ومبركبش غير لما السيرفر يرد {vo} باسمي.
+  // السواق بيبعت مكان العربية {vp}، واللي على الرشاش بيبعت اتجاه الماسورة {vt}، وأي ضرر بيتبعت {vd}.
+  const vi = (v) => VEH.indexOf(v);
+  let vSnap = null; // لقطة العربيات اللي جت قبل ما العربيات تتحط في الخريطة
+  const vseat = (s) => (s ? 'gn' : 'dr');
+  function vehOk(v) {
+    return !!v && !v.dead;
+  }
+  function vehSeat(i, s) {
+    if (i >= 0) LN().sendHost({ t: 'vs', i, s });
+  }
+  function vehLeave(v, s) {
+    const i = vi(v);
+    if (i >= 0) LN().sendHost({ t: 'vl', i, s });
+  }
+  function vehSync(v) {
+    const i = vi(v);
+    if (i >= 0) LN().sendHost({ t: 'vd', i, hp: r2(v.hp), dead: v.dead ? 1 : 0 });
+  }
+  function vehSeatSet(v, s, id) {
+    const k = vseat(s);
+    if (id === 0) {
+      if (v[k] === 'me') return; // أنا نازل بنفسي
+      v[k] = 0;
+      v[k + 'Id'] = 0;
+    } else {
+      v[k] = id === A.id ? 'me' : 'net';
+      v[k + 'Id'] = id;
+    }
+    vOcc(v);
+    vObs(v);
+  }
+  function onVeh(m) {
+    if (m.t === 'vsn') {
+      vSnap = m.v || null;
+      return;
+    }
+    const v = VEH[m.i];
+    if (!v) return;
+    if (m.t === 'vo') {
+      if (m.id === A.id) {
+        if (!vm && !dead) mountDo(v, m.s ? 'gun' : 'drive');
+        if (!(vm && vm.v === v)) LN().sendHost({ t: 'vl', i: m.i, s: m.s ? 1 : 0 }); // ما قدرتش أركب: ارجع المقعد للسيرفر
+        else v[vseat(m.s) + 'Id'] = A.id;
+      } else {
+        if (m.id === 0 && !m.s && v.dr === 'net' && v.tx !== undefined) {
+          v.x = v.tx;
+          v.z = v.tz;
+          v.th = v.tth;
+          v.g.position.set(v.x, 0, v.z);
+          v.g.rotation.y = v.th;
+        }
+        vehSeatSet(v, m.s, m.id);
+      }
+    } else if (m.t === 'vp') {
+      if (v.dr !== 'net') return;
+      v.tx = m.x;
+      v.tz = m.z;
+      v.tth = m.th;
+      v.sp = m.sp;
+    } else if (m.t === 'vt') {
+      v.tur.rotation.y = m.y;
+      v.tur.rotation.x = m.p;
+    } else if (m.t === 'vd') {
+      v.hp = Math.min(v.hp, m.hp);
+      if (m.dead && !v.dead) {
+        vkRx = 1; // الموت جاي من الشبكة: ما نبعتوش تاني
+        try {
+          vehKill(v);
+        } finally {
+          vkRx = 0;
+        }
+      }
+    }
+  }
+  function vehApplySnap() {
+    const sn = vSnap;
+    vSnap = null;
+    sn.forEach((q, i) => {
+      const v = VEH[i];
+      if (!q || !v) return;
+      v.hp = q.hp;
+      if (q.x !== null && q.x !== undefined) {
+        v.x = v.tx = q.x;
+        v.z = v.tz = q.z;
+        v.th = v.tth = q.th;
+        v.g.position.set(v.x, 0, v.z);
+        v.g.rotation.y = v.th;
+      }
+      if (q.dead) {
+        vkRx = 1;
+        try {
+          vehKill(v);
+        } finally {
+          vkRx = 0;
+        }
+      }
+      if (q.dr) vehSeatSet(v, 0, q.dr);
+      if (q.gn) vehSeatSet(v, 1, q.gn);
+    });
+  }
+  // كل فريم: عربيات اللاعبين التانيين بتتحرك ناعم ناحية آخر مكان وصل، وجسم اللاعب الراكب بيتخبّى
+  function vehNetTick(dt) {
+    if (vSnap && VEH.length) vehApplySnap();
+    const k = Math.min(1, dt * 10);
+    const seated = new Set();
+    for (const v of VEH) {
+      if (v.drId) seated.add(v.drId);
+      if (v.gnId) seated.add(v.gnId);
+      if (v.dr !== 'net' || v.tx === undefined || v.dead) continue;
+      v.x += (v.tx - v.x) * k;
+      v.z += (v.tz - v.z) * k;
+      let d = v.tth - v.th;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      v.th += d * k;
+      v.g.position.set(v.x, 0, v.z);
+      v.g.rotation.y = v.th;
+      v.wh.forEach((w) => (w.rotation.x -= ((v.sp || 0) * dt) / 0.52));
+    }
+    for (const [id, o] of RP) {
+      const hide = seated.has(id);
+      if (hide) {
+        o.g.visible = false;
+        o.vh = 1;
+      } else if (o.vh) {
+        o.g.visible = true;
+        o.vh = 0;
+      }
+    }
+  }
+  let vsT = 0;
+  function vehSend(dt) {
+    if (!vm || dead) return;
+    vsT -= dt;
+    if (vsT > 0) return;
+    vsT = TICK;
+    const i = vi(vm.v);
+    if (i < 0) return;
+    if (vm.mode === 'drive') LN().sendHost({ t: 'vp', i, x: r2(vm.v.x), z: r2(vm.v.z), th: r2(vm.v.th), sp: r2(vm.v.sp) });
+    else LN().sendHost({ t: 'vt', i, y: r2(vm.v.tur.rotation.y), p: r2(vm.v.tur.rotation.x) });
+  }
+
   // ---------- الخروج ----------
   // fromNet: الخروج بسبب انقطاع الشبكة (lan.js بيتعامل مع الباقي)
   function quit(fromNet) {
@@ -724,6 +870,10 @@ const NT = (function () {
     onMsg,
     onDrop,
     quit,
+    vehOk,
+    vehSeat,
+    vehLeave,
+    vehSync,
   };
 })();
 
