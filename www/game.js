@@ -543,18 +543,39 @@ for(const s of[-1,1])ex(s<0?o.lL:o.lR,mgl(s<0?'lxL':'lxR',()=>{const it=[[CY(.1,
 }
 o.mw=0;o.ph=Math.random()*6;o.ib=Math.random()*6;o.rk=0;o.hf=0;
 g.position.set(x,0,z);S.add(g);E.push(o)}
-function anim(o,dt,mv){o.mw+=((mv?1:0)-o.mw)*Math.min(1,dt*8);o.ph+=dt*7*o.mw;o.ib+=dt;o.rk=Math.max(0,o.rk-dt*7);o.hf=Math.max(0,o.hf-dt*6);
-const m=o.mw,id=1-m,s=Math.sin(o.ph),c=Math.cos(o.ph),sw=s*.7*m,ib=o.ib,g=o.g,P=o.parts;
-const br=Math.sin(ib*2),wt=Math.sin(ib*.7);
-o.lL.rotation.x=sw+wt*.03*id;o.lR.rotation.x=-sw-wt*.03*id;
-o.lL.rotation.z=(.02+.05*Math.max(0,-s))*m;o.lR.rotation.z=-(.02+.05*Math.max(0,s))*m;
-o.aL.rotation.x=-1.15+sw*.2+o.rk*.18+br*.012*id;o.aR.rotation.x=-1.15-sw*.2+o.rk*.18+br*.012*id;
-o.aL.rotation.z=c*.03*m+wt*.01*id;o.aR.rotation.z=c*.03*m+wt*.01*id;
-P[0].rotation.y=-s*.1*m;P[9].rotation.y=-s*.1*m;
-const gb=Math.abs(Math.sin(o.ph))*.012*m;P[8].position.y=1.2+gb;P[15].position.y=1.24+gb;
-P[8].position.z=.35-o.rk*.07;P[15].position.z=.78-o.rk*.07;
-g.position.y=Math.abs(s)*.07*m;g.rotation.x=.1*m-o.rk*.05-o.hf*.22;g.rotation.z=s*.035*m+wt*.01*id;g.scale.y=1+br*.012*id}
-function deathAnim(o){const f=Math.min(1,o.dt/.5),e=1-Math.pow(1-f,3),g=o.g;if(o.dsd==null)o.dsd=Math.random()<.5?-1:1;g.rotation.x=-1.5*e;g.rotation.z=.3*o.dsd*e;if(o.parts[0]){o.parts[0].rotation.y=0;o.parts[9].rotation.y=0}g.scale.y=1;g.position.y=Math.sin(f*Math.PI)*.12;if(o.lL){o.lL.rotation.x=.5*e;o.lR.rotation.x=-.3*e;o.aL.rotation.x=-1.15+1.55*e;o.aR.rotation.x=-1.15+1.9*e}if(o.dt>1.15){const a=Math.max(0,1-(o.dt-1.15)/.5);o.parts.forEach(p=>{p.material.transparent=true;p.material.opacity=a})}}
+function anim(o,dt,mv){
+ // انتقال ناعم بين الوقوف والمشي، بدل تبديل الحركة فجأة عند بداية/نهاية المشي.
+ o.mw+=((mv?1:0)-o.mw)*Math.min(1,dt*10);
+ o.ph+=dt*(6.4+o.mw*2.8)*o.mw;o.ib+=dt;
+ o.rk=Math.max(0,o.rk-dt*7);o.hf=Math.max(0,o.hf-dt*6);
+ const m=o.mw,id=1-m,s=Math.sin(o.ph),c=Math.cos(o.ph),sw=s*.72*m,ib=o.ib,g=o.g,P=o.parts;
+ const breath=Math.sin(ib*1.65)*.018, idle=Math.sin(ib*.8), impact=Math.sin(ib*2.4)*o.hf;
+ // الرجلان: عكس الحركة مع التفاف بسيط للقدمين حتى لا تبدو الحركة آلية.
+ o.lL.rotation.x=sw+idle*.025*id;o.lR.rotation.x=-sw-idle*.025*id;
+ o.lL.rotation.z=(.015+.055*Math.max(0,-s))*m;o.lR.rotation.z=-(.015+.055*Math.max(0,s))*m;
+ o.lL.rotation.y=-c*.035*m;o.lR.rotation.y=-c*.035*m;
+ // الذراعان يتبعان الرجل المقابلة، مع ارتداد واضح عند الإصابة وإطلاق النار.
+ o.aL.rotation.x=-1.15+sw*.23+o.rk*.22+impact*.06+idle*.012;
+ o.aR.rotation.x=-1.15-sw*.23+o.rk*.22+impact*.06+idle*.012;
+ o.aL.rotation.z=c*.035*m+idle*.012*id;o.aR.rotation.z=c*.035*m+idle*.012*id;
+ P[0].rotation.y=-s*.11*m+idle*.012;P[9].rotation.y=-s*.11*m+idle*.012;
+ P[0].rotation.x=breath+impact*.03;P[9].rotation.x=breath*.7+impact*.04;
+ const step=Math.abs(s),gb=step*.018*m+Math.max(0,breath)*.35;
+ P[8].position.y=1.2+gb;P[15].position.y=1.24+gb;
+ P[8].position.z=.35-o.rk*.07+breath*.25;P[15].position.z=.78-o.rk*.07+breath*.25;
+ // حركة الجذع: ميل للأمام أثناء المشي، وعودة تدريجية لوضع الوقوف.
+ g.position.y=step*.075*m+Math.max(0,breath)*.35;
+ g.rotation.x=.08*m-o.rk*.05-o.hf*.22+breath*.35;
+ g.rotation.z=s*.04*m+idle*.012*id;
+ g.scale.y=1+Math.sin(ib*2.1)*.009*id+impact*.015;
+}
+function deathAnim(o){const f=Math.min(1,o.dt/.65),e=1-Math.pow(1-f,3),g=o.g;if(o.dsd==null)o.dsd=Math.random()<.5?-1:1;
+ // سقوط متدرج مع ارتداد خفيف وشفافية متأخرة، بدل اختفاء الشخصية وهي ثابتة.
+ g.rotation.x=-1.52*e;g.rotation.z=.34*o.dsd*e;g.position.y=Math.sin(f*Math.PI)*.16;
+ if(o.parts[0]){o.parts[0].rotation.y=0;o.parts[0].rotation.x=.15*e}if(o.parts[9])o.parts[9].rotation.y=0;
+ g.scale.y=1-.06*Math.sin(f*Math.PI);
+ if(o.lL){o.lL.rotation.x=.5*e;o.lR.rotation.x=-.3*e;o.aL.rotation.x=-1.15+1.55*e;o.aR.rotation.x=-1.15+1.9*e}
+ if(o.dt>1.15){const a=Math.max(0,1-(o.dt-1.15)/.5);o.parts.forEach(p=>{p.material.transparent=true;p.material.opacity=a})}}
 function banner(t){const b=$('bn');b.textContent=t;b.style.opacity=1;setTimeout(()=>b.style.opacity=0,1800)}
 function nextWave(){wave++;spawnQ=4+wave*2;banT=0;banner('الموجة '+wave);if(wave>1){hp=Math.min(100,hp+20);ammo=W.map(x=>x.mag);res=W.map(x=>x.mag*5)}}
 function start(){if(selectedWeapons.length<2)return;typeof applyAtt=='function'&&applyAtt();LD.length=0;selectedWeapons.forEach(k=>LD.push(WK.indexOf(k)));CT=selectedMode=='ctf'?1:0;TD=selectedMode!='waves';ctfClear();vm=0;loadMap(selectedMap);try{const d=document.documentElement;d.requestFullscreen&&d.requestFullscreen().catch(()=>{});screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}for(const e of E.concat(DD)){S.remove(e.g);freeMats(e.g)}E=[];DD.length=0;for(const a of AL){S.remove(a.g);freeMats(a.g)}AL.length=0;at.length=0;mv=null;lk=null;jx=jy=0;jmpY=jmpV=gy=0;setCrh(0);pXp=0;knT=0;window.MED&&MED.start();grClear();KM.visible=false;$('js').style.display='none';hp=100;wave=0;kills=0;w=0;ammo=W.map(x=>x.mag);res=W.map(x=>x.mag*5);cd=0;rl=0;zoom=0;yaw=0;pitch=0;kick=0;fireHeld=0;fireEdge=0;pos={x:MP.s[0],z:MP.s[1]};st='play';
