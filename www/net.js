@@ -726,3 +726,6 @@ const NT = (function () {
     quit,
   };
 })();
+
+// لازم NT يبقى على window: const في سكريبت عادي مش بيتحط على window، وlan.js بيشيك window.NT (من غيرها رسالة «go» بتتجاهل والزرار يعلق على «جاري الدخول…»)
+window.NT = NT;
