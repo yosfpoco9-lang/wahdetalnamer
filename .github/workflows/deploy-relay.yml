@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       # الحساب الأول (الأساسي)
       - uses: cloudflare/wrangler-action@v3
+        continue-on-error: true # لو الحساب الأول فشل، الباقي يكمّل
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -21,12 +22,14 @@ jobs:
       # حسابات إضافية: بتتنشر بس لو الأسرار موجودة (CLOUDFLARE_API_TOKEN_2 / CLOUDFLARE_ACCOUNT_ID_2 وهكذا)
       - uses: cloudflare/wrangler-action@v3
         if: ${{ env.T2 != '' }}
+        continue-on-error: true
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_2 }}
           workingDirectory: server
       - uses: cloudflare/wrangler-action@v3
         if: ${{ env.T3 != '' }}
+        continue-on-error: true
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_3 }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_3 }}
