@@ -16,7 +16,7 @@
 const NT = (function () {
   'use strict';
   const DMG_SCALE = 18; // ضرر الأسلحة مظبوط على البوتات (صحتهم 5) — اللاعب صحته 100
-  const TICK = 1 / 12; // معدل إرسال الحالة
+  const TICK = 1 / 30; // معدل إرسال الحالة (لازم يطابق TICK_MS في السيرفر)
   const WIN_SCORE = 30; // أول فريق يوصل لعدد القتلات ده يفوز
   const MATCH_TIME = 600; // ثواني
   const TEAM_SIZE = 6; // أقصى عدد في الفريق الواحد (لاعبين + بوتات) — 6 ضد 6 زي حد الغرفة (12)
@@ -227,7 +227,7 @@ const NT = (function () {
     o.ry = h || 0;
   }
   function updProxy(o, dt) {
-    const k = Math.min(1, dt * 10),
+    const k = Math.min(1, dt * 20), // تتبّع أسرع للاعبين التانيين (كان 10 = تأخير ~100ms)
       g = o.g;
     const mx = o.tx - g.position.x,
       mz = o.tz - g.position.z;
@@ -781,7 +781,7 @@ const NT = (function () {
   // كل فريم: عربيات اللاعبين التانيين بتتحرك ناعم ناحية آخر مكان وصل، وجسم اللاعب الراكب بيتخبّى
   function vehNetTick(dt) {
     if (vSnap && VEH.length) vehApplySnap();
-    const k = Math.min(1, dt * 10);
+    const k = Math.min(1, dt * 18);
     const seated = new Set();
     for (const v of VEH) {
       if (v.drId) seated.add(v.drId);

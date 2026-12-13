@@ -9,22 +9,34 @@
         f(d);
       } catch (e) {}
     });
-  const base = () =>
-    String(
-      window.ONLINE_URL ||
-        (function () {
-          try {
-            return localStorage.getItem('tu_relay') || '';
-          } catch (e) {
-            return '';
-          }
-        })(),
-    ).replace(/\/+$/, '');
+  // قايمة الريليات: ONLINE_URLS (حسابات Cloudflare كذا واحد). كل اللاعبين بيجرّبوها بنفس الترتيب، فبيتجمّعوا على أول واحد شغّال،
+  // ولو حصّته اليومية خلصت بيروحوا للي بعده. الرقم المختار بيتحفظ لحد 00:00 UTC (وقت ما الحصة بتتصفّر).
+  const urls = () => {
+    let u = Array.isArray(window.ONLINE_URLS) && window.ONLINE_URLS.length ? window.ONLINE_URLS : [window.ONLINE_URL];
+    if (!u[0])
+      try {
+        u = [localStorage.getItem('tu_relay')];
+      } catch (e) {}
+    return u.filter(Boolean).map((x) => String(x).replace(/\/+$/, ''));
+  };
+  const today = () => new Date().toISOString().slice(0, 10);
+  let cur = 0;
+  try {
+    const sv = JSON.parse(localStorage.getItem('tu_relay_i') || 'null');
+    if (sv && sv.d === today()) cur = sv.i | 0;
+  } catch (e) {}
+  const pick = (i) => {
+    cur = i;
+    try {
+      localStorage.setItem('tu_relay_i', JSON.stringify({ d: today(), i }));
+    } catch (e) {}
+  };
+  const base = (i) => urls()[(i === undefined ? cur : i) % Math.max(1, urls().length)] || '';
 
   // بيفتح اتصال ويستنى «hello» من السيرفر (أو «err»: full)
-  function open(path) {
+  function open(path, idx) {
     return new Promise((resolve, reject) => {
-      const b = base();
+      const b = base(idx);
       if (!b) return reject(new Error('norelay'));
       let done = false,
         sock;
@@ -89,20 +101,48 @@
   }
 
   window.OnlineNet = {
-    configured: () => !!base(),
+    configured: () => urls().length > 0,
     addListener(n, f) {
       (L[n] = L[n] || []).push(f);
     },
     SHARDS: 2,
     // قايمة السيرفرات: servers:[{m:خريطة, d:نوع, n:رقم, c:عدد اللاعبين}] و max
     async list() {
-      const r = await fetch(base().replace(/^ws/, 'http') + '/list', { cache: 'no-store' });
-      if (!r.ok) throw new Error('net');
-      return r.json();
+      const n = urls().length;
+      let last = new Error('net');
+      for (let k = 0; k < n; k++) {
+        const i = (cur + k) % n;
+        try {
+          const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+          const t = ctl && setTimeout(() => ctl.abort(), 6000);
+          const r = await fetch(base(i).replace(/^ws/, 'http') + '/list', { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+          if (t) clearTimeout(t);
+          if (!r.ok) throw new Error('net'); // الريلاي ده واقع أو حصّته خلصت: نجرّب اللي بعده
+          const j = await r.json();
+          if (i !== cur) pick(i);
+          return j;
+        } catch (e) {
+          last = e;
+        }
+      }
+      throw last;
     },
     // الدخول لسيرفر معيّن (خريطة + نوع tdm/ctf + رقم). بيرجّع {role:'client'}، وبعدها لازم تبعت {t:'join', name}
-    join(map, mode, n) {
-      return open('/play/' + map + '/' + mode + '/' + n);
+    async join(map, mode, n) {
+      const c = urls().length;
+      let last = new Error('net');
+      for (let k = 0; k < c; k++) {
+        const i = (cur + k) % c;
+        try {
+          const r = await open('/play/' + map + '/' + mode + '/' + n, i);
+          if (i !== cur) pick(i);
+          return r;
+        } catch (e) {
+          if (e.message === 'full') throw e; // السيرفر ممتلئ فعلًا: مش مشكلة ريلاي
+          last = e; // مفيش اتصال / حصّة خلصت: جرّب الريلاي اللي بعده
+        }
+      }
+      throw last;
     },
     // أول سيرفر مش ممتلئ للخريطة والنوع
     async quick(map, mode) {
