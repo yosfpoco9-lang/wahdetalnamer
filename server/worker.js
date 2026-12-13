@@ -95,6 +95,7 @@ export class Match {
     this.t = 0; // ساعة السيرفر (ثواني)
     this.overAt = 0;
     this.latest = new Map(); // id -> آخر حالة [id,x,z,yaw,mv,crh,y]
+    this.veh = [null, null]; // حالة العربيتين (مقاعد/صحة/مكان) — بتتبني أول ما حد يتعامل معاها
     this.pend = []; // أحداث (طلقات/انفجارات) للدفعة الجاية
     this.FL = [0, 1].map(() => ({ c: -1, home: true, x: 0, z: 0, rt: 0 }));
     if (this.timer) clearInterval(this.timer);
@@ -277,11 +278,88 @@ export class Match {
         this.scoreK({ v, b: Number.isFinite(m.b) ? m.b : -1, w: String(m.w || 'رشاش').slice(0, 24) });
         break;
       }
+      case 'vs':
+      case 'vl':
+      case 'vp':
+      case 'vt':
+      case 'vd':
+        this.vehMsg(id, m);
+        break;
       case 'tr':
       case 'bm':
         if (this.pend.length < 300) this.pend.push(Object.assign({}, m, { f: id }));
         break;
     }
+  }
+
+  // ---------- العربيات ----------
+  // السيرفر هو المرجع للمقاعد (سواق dr / رشاش gn) وصحة العربية. السواق بيبعت مكانها {vp} والراكب على الرشاش بيبعت اتجاه الماسورة {vt}.
+  //   عميل -> سيرفر : {t:"vs",i,s} طلب مقعد (s: 0 سواق | 1 رشاش) · {t:"vl",i,s} نزول · {t:"vp",i,x,z,th,sp} · {t:"vt",i,y,p} · {t:"vd",i,hp,dead} ضرر
+  //   سيرفر -> عميل : {t:"vo",i,s,id} (id=0 يعني المقعد فضي) · vp · vt · vd · {t:"vsn",v:[...]} لقطة للي بيدخل متأخر
+  vstate(i) {
+    return this.veh[i] || (this.veh[i] = { dr: 0, gn: 0, hp: 1, dead: 0, rt: 0, x: null, z: null, th: 0, sp: 0 });
+  }
+  vehMsg(id, m) {
+    if (this.status !== 'play' || !Number.isInteger(m.i) || m.i < 0 || m.i > 1) return;
+    const v = this.vstate(m.i),
+      seat = m.s === 1 ? 'gn' : 'dr';
+    switch (m.t) {
+      case 'vs':
+        if (v.dead || v[seat] || v.dr === id || v.gn === id) return; // مقعد مشغول أو العربية مدمّرة أو أنت راكب بالفعل
+        v[seat] = id;
+        this.sendAll({ t: 'vo', f: 0, i: m.i, s: m.s === 1 ? 1 : 0, id });
+        break;
+      case 'vl':
+        if (v[seat] !== id) return;
+        v[seat] = 0;
+        this.sendAll({ t: 'vo', f: 0, i: m.i, s: m.s === 1 ? 1 : 0, id: 0 });
+        break;
+      case 'vp':
+        if (v.dr !== id || ![m.x, m.z, m.th, m.sp].every(Number.isFinite)) return;
+        v.x = m.x;
+        v.z = m.z;
+        v.th = m.th;
+        v.sp = m.sp;
+        this.sendAll({ t: 'vp', f: 0, i: m.i, x: m.x, z: m.z, th: m.th, sp: m.sp }, id);
+        break;
+      case 'vt':
+        if (v.gn !== id || ![m.y, m.p].every(Number.isFinite)) return;
+        this.sendAll({ t: 'vt', f: 0, i: m.i, y: m.y, p: m.p }, id);
+        break;
+      case 'vd': {
+        if (v.dead || !Number.isFinite(m.hp)) return;
+        v.hp = Math.min(v.hp, m.hp);
+        if (m.dead || v.hp <= 0.001) {
+          v.dead = 1;
+          v.rt = this.t + 30; // العربية بترجع جديدة عند الكل بعد 30 ثانية
+          v.dr = v.gn = 0;
+        }
+        this.sendAll({ t: 'vd', f: 0, i: m.i, hp: v.hp, dead: v.dead }, id);
+        break;
+      }
+    }
+  }
+  vehTick() {
+    for (let i = 0; i < 2; i++) {
+      const v = this.veh[i];
+      if (v && v.dead && this.t >= v.rt) this.veh[i] = null; // اتبدّلت بعربية سليمة في مكانها الأصلي
+    }
+  }
+  vehFree(id) {
+    this.veh.forEach((v, i) => {
+      if (!v) return;
+      for (const s of [0, 1]) {
+        const k = s ? 'gn' : 'dr';
+        if (v[k] === id) {
+          v[k] = 0;
+          this.sendAll({ t: 'vo', f: 0, i, s, id: 0 });
+        }
+      }
+    });
+  }
+  vehSnap(id) {
+    if (!this.veh.some(Boolean)) return;
+    this.sendTo(id, { t: 'vsn', f: 0, v: this.veh.map((v) => v && { dr: v.dr, gn: v.gn, hp: v.hp, dead: v.dead, x: v.x, z: v.z, th: v.th }) });
   }
 
   // اللاعب الجديد بيدخل الردهة الأول (الزرار ظاهر دايمًا). بيدخل المباراة لما يدوس «ابدأ» أو لما الـ30 ثانية تخلص.
@@ -324,6 +402,7 @@ export class Match {
       if (this.runner === 0 || !this.peers.has(this.runner)) this.runner = p.id;
       if (this.status === 'play') {
         this.sendTo(p.id, this.goMsg(p.id));
+        this.vehSnap(p.id);
         if (this.ctf) this.sendTo(p.id, { t: 'fs', f: 0, fl: this.FL.map((f) => ({ c: f.c, h: f.home, x: f.x, z: f.z })), cp: this.cap });
       } // لو الجولة خلصت: هيدخل مع «go» الجولة الجاية
     }
@@ -342,6 +421,7 @@ export class Match {
     const i = this.pl.findIndex((p) => p.id === id);
     if (i < 0) return;
     const tm = this.pl[i].team;
+    this.vehFree(id);
     if (this.ctf) this.flagDropFor(id);
     this.latest.delete(id);
     this.pl.splice(i, 1);
@@ -372,6 +452,7 @@ export class Match {
     this.mt = MATCH_TIME;
     this.latest.clear();
     this.pend = [];
+    this.veh = [null, null];
     this.initFlags();
     this.status = 'play';
     for (const p of this.humans()) this.sendTo(p.id, this.goMsg(p.id));
@@ -423,6 +504,7 @@ export class Match {
     }
     if (this.status !== 'play') return;
     this.mt -= dt;
+    this.vehTick();
     if (this.ctf) this.flagTick(dt);
     const all = [...this.latest.values()];
     const sc = this.sc,
