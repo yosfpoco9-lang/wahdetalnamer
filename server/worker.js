@@ -4,6 +4,10 @@ const MAX = 12; // 6 ضد 6
 const MAPS = ['airport', 'hangar', 'port', 'desert'];
 const MODES = ['tdm', 'ctf'];
 const SHARDS = 2; // عدد السيرفرات لكل (خريطة + نوع)، لازم يطابق SHARDS في online.js
+// منطقة الـDurable Object: بتتحدد أول ما الكائن يتعمل. من غير تحديد، Cloudflare بيحطه جنب أول لاعب يتصل (وممكن يطلع بعيد عن مصر = لاج).
+// «me» = الشرق الأوسط. الاسم فيه r2- علشان الكائنات القديمة (اللي ممكن تكون في منطقة بعيدة) تتساب وتتعمل جديدة في المنطقة دي.
+const REGION = 'me';
+const stub = (env, m, d, n) => env.MATCH.get(env.MATCH.idFromName('r2-play-' + m + '-' + d + '-' + n), { locationHint: REGION });
 let cache = { t: 0, v: '' }; // القايمة بتتخزّن 8 ثواني علشان ما نستهلكش طلبات Cloudflare المجانية
 
 export default {
@@ -24,22 +28,23 @@ export default {
       const out = await Promise.all(
         jobs.map(async ([m, d, n]) => {
           try {
-            const r = await env.MATCH.get(env.MATCH.idFromName('play-' + m + '-' + d + '-' + n)).fetch(
-              'https://room/status',
-            );
+            const r = await stub(env, m, d, n).fetch('https://room/status');
             return { m, d, n, c: (await r.json()).c | 0 };
           } catch (e) {
-            return { m, d, n, c: 0 };
+            return { m, d, n, c: 0, bad: 1 };
           }
         }),
       );
+      // كل الغرف فشلت = الحصّة اليومية خلصت (أو عطل): نرد 503 علشان اللعبة تروح للريلاي اللي بعده
+      if (out.every((x) => x.bad)) return new Response('quota', { status: 503, headers: H });
+      out.forEach((x) => delete x.bad);
       cache = { t: Date.now(), v: JSON.stringify({ max: MAX, servers: out }) };
       return new Response(cache.v, { headers: H });
     }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     // مباراة عامة: /play/<الخريطة>/<النوع tdm|ctf>/<رقم السيرفر> — السيرفر هو المضيف، وكل اللاعبين عملاء
     const pm = url.pathname.match(/^\/play\/(airport|hangar|port|desert)\/(tdm|ctf)\/([1-9])$/);
-    if (pm) return env.MATCH.get(env.MATCH.idFromName('play-' + pm[1] + '-' + pm[2] + '-' + pm[3])).fetch(req);
+    if (pm) return stub(env, pm[1], pm[2], pm[3]).fetch(req);
     return new Response('not found', { status: 404 });
   },
 };
@@ -62,7 +67,7 @@ const BOT_NAMES = ['Falcon', 'Viper', 'Shadow', 'Hunter', 'Cobra', 'Ghost', 'Rav
 const WIN_SCORE = 30; // قتلات وضع المواجهة
 const CAP_WIN = 3; // استيلاءات وضع العلم
 const MATCH_TIME = 600; // ثواني
-const TICK_MS = 83; // ~12 مرة في الثانية
+const TICK_MS = 33; // 30 مرة في الثانية (كان 12). لازم يطابق TICK في net.js. لو عايز أسرع: 16 (60 مرة) بس بيزوّد استهلاك Cloudflare
 const NEXT_ROUND = 10.5; // ثواني بين نهاية الجولة وبداية اللي بعدها
 const LOBBY_WAIT = 30; // ثواني الانتظار في الردهة لما يبقى فيها لاعبين اتنين أو أكتر، وبعدها بيدخلوا المباراة تلقائي
 const BASES = {
