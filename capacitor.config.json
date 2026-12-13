@@ -2,5 +2,6 @@
   "appId": "com.wahdat.alnimr",
   "appName": "وحدة النمر",
   "webDir": "www",
-  "backgroundColor": "#cfe3f0"
+  "backgroundColor": "#0b0f0c",
+  "ios": { "contentInset": "never" }
 }
