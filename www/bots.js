@@ -114,7 +114,38 @@ window.BOT = (function () {
     'M4A1': { dmg: 1, rate: 0.09, b0: 4, b1: 6, acc: 1.05, rng: 28, mag: 30, rl: 2.0 },
     'Vector SMG': { dmg: 0.72, rate: 0.06, b0: 5, b1: 9, acc: 0.8, rng: 13, mag: 33, rl: 1.7 },
     'MP5': { dmg: 0.85, rate: 0.075, b0: 4, b1: 7, acc: 0.9, rng: 17, mag: 30, rl: 1.8 },
+    // fo = معامل مدى الإصابة (أكبر = دقته بتقع أبطأ مع المسافة)
+    DMR: { dmg: 1.6, rate: 0.34, b0: 2, b1: 3, acc: 1.05, rng: 40, mag: 15, rl: 2.4, fo: 1.5 },
+    Sniper: { dmg: 2.6, rate: 1.5, b0: 1, b1: 1, acc: 1.12, rng: 60, mag: 5, rl: 3.2, fo: 2.4 },
+    Shotgun: { dmg: 2.4, rate: 0.85, b0: 1, b1: 2, acc: 0.78, rng: 9, mag: 6, rl: 3, fo: 0.35 },
+    LMG: { dmg: 0.92, rate: 0.082, b0: 8, b1: 14, acc: 0.72, rng: 30, mag: 75, rl: 4.8, fo: 1.1 },
   };
+  // توزيع الأسلحة حسب الشخصية (وزن) + حد أقصى لكل سلاح في الفريق الواحد عشان الفريق يطلع متنوع ومتوازن
+  const WMIX = {
+    rusher: { Shotgun: 3, 'Vector SMG': 3, MP5: 2, 'AK-47': 2 },
+    tactical: { M4A1: 3, DMR: 2, MP5: 1, LMG: 1, 'AK-47': 1 },
+    flanker: { 'Vector SMG': 2, MP5: 2, 'AK-47': 2, Shotgun: 2, M4A1: 1 },
+    anchor: { Sniper: 3, LMG: 3, DMR: 2, M4A1: 1 },
+  };
+  const WCAP = { Sniper: 1, Shotgun: 2, LMG: 2, DMR: 2 };
+  function pickWeapon(P, team) {
+    const mix = WMIX[P.k] || WMIX.tactical,
+      mates = (team ? E : AL) || [],
+      cnt = {};
+    for (const m of mates) if (m && m._b && m.wp) cnt[m.wp] = (cnt[m.wp] || 0) + 1;
+    let tot = 0;
+    const ws = [];
+    for (const k in mix) {
+      if (WCAP[k] && (cnt[k] || 0) >= WCAP[k]) continue;
+      const w = (mix[k] * BR.wMul(k, team)) / (1 + 1.5 * (cnt[k] || 0));
+      ws.push([k, w]);
+      tot += w;
+    }
+    if (!ws.length) return 'M4A1';
+    let r = Math.random() * tot;
+    for (const [k, w] of ws) if ((r -= w) <= 0) return k;
+    return ws[ws.length - 1][0];
+  }
 
   /* ------------------------------------------------------------- شخصيات */
   // ag: جرأة · acc: دقة · rt: بطء رد الفعل · str: كثرة الحركة الجانبية · spd: سرعة
@@ -404,6 +435,7 @@ window.BOT = (function () {
   const camY = () => (typeof C !== 'undefined' ? C.position.y : 1.6);
 
   function begin() {
+    BR.tick();
     budget = 8;
     FE = [];
     FA = [];
@@ -414,6 +446,215 @@ window.BOT = (function () {
   const pt = (c) =>
     c.pl ? { x: pos.x, z: pos.z, y: camY() - 0.3 } : { x: c.g.position.x, z: c.g.position.z, y: c.g.position.y + 1.25 };
   const alive = (c) => (c.pl ? plOk() : c.hp > 0 && !c.veh);
+
+
+  /* ====================================================================== ذاكرة التعلّم (BR)
+     البوتات بتتعلم من بعض ومن اللاعب (قواعد تكيّفية بسيطة مش ذكاء اصطناعي):
+     • من اللاعب: خريطة حرارة لأماكن وجوده (الأعداء بيتجهوا لأكتر أماكنه) + أسلوب قتاله (قريب/بعيد) فيغيّروا مسافة قتالهم وأسلحتهم.
+     • من بعض: مناطق الخطر (اللي فيها زمايلهم بيموتوا) فيتجنبوها ويتغطوا فيها، وأداء كل سلاح (قتلات/موتات) فالأنجح بيتوزع أكتر،
+       ولما زميل يموت الباقيين بيعرفوا مكان اللي قتله.
+     كل ده بيتحفظ في الجهاز (localStorage) فبيتحسنوا من مباراة للتانية، ومتخزّن لكل خريطة لوحدها. */
+  const BR = (function () {
+    const KEY = 'tu_botmem_v1',
+      CS = 8;
+    let M = { w: {}, st: { c: 0, m: 0, l: 0 }, maps: {} },
+      dirty = 0,
+      tSave = 0,
+      tHeat = 0,
+      tLK = 0,
+      LK = {},
+      cur = null,
+      curK = '';
+    try {
+      const j = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (j && j.maps && j.w && j.st) M = j;
+    } catch (e) {}
+    const ck = (x, z) => Math.floor(x / CS) + ',' + Math.floor(z / CS);
+    const cc = (k) => {
+      const p = k.split(',');
+      return { x: (+p[0] + 0.5) * CS, z: (+p[1] + 0.5) * CS };
+    };
+    function map() {
+      const k = (typeof MP !== 'undefined' && (MP.n || MP.k)) || 'm';
+      if (k !== curK || !cur) {
+        curK = k;
+        cur = M.maps[k] || (M.maps[k] = { h: {}, dz: [{}, {}] });
+      }
+      return cur;
+    }
+    function prune(o, n) {
+      const ks = Object.keys(o);
+      if (ks.length <= n) return;
+      ks.sort((a, b) => o[b] - o[a]);
+      for (const k of ks.slice(n)) delete o[k];
+    }
+    function save() {
+      try {
+        for (const k in M.maps) {
+          const m = M.maps[k];
+          for (const o of [m.h, m.dz[0], m.dz[1]]) {
+            for (const c in o) {
+              o[c] *= 0.9;
+              if (o[c] < 0.3) delete o[c];
+            }
+            prune(o, 90);
+          }
+        }
+        const t = M.st;
+        if (t.c + t.m + t.l > 120) {
+          t.c *= 0.5;
+          t.m *= 0.5;
+          t.l *= 0.5;
+        }
+        for (const k in M.w) {
+          const a = M.w[k];
+          if (a[0] + a[1] > 80) {
+            a[0] *= 0.5;
+            a[1] *= 0.5;
+          }
+        }
+        localStorage.setItem(KEY, JSON.stringify(M));
+        dirty = 0;
+      } catch (e) {}
+    }
+    try {
+      addEventListener('pagehide', () => dirty && save());
+      document.addEventListener('visibilitychange', () => document.hidden && dirty && save());
+    } catch (e) {}
+
+    // كل فريم: مواقع الكل (لحظة الموت بنعرف مكان الضحية والقاتل) + حرارة مكان اللاعب كل ثانية
+    function tick() {
+      const now = performance.now();
+      if (now - tLK > 200) {
+        tLK = now;
+        LK = {};
+        try {
+          for (const x of E) if (x && x.g && !x.veh) LK[x.nm] = { x: x.g.position.x, z: x.g.position.z, wp: x.wp, team: 1, e: x };
+          for (const x of AL) if (x && x.g && !x.veh) LK[x.nm] = { x: x.g.position.x, z: x.g.position.z, wp: x.wp, team: 0, e: x };
+          if (plOk()) LK['أنت'] = { x: pos.x, z: pos.z, team: 0, pl: 1 };
+        } catch (e) {}
+      }
+      if (now - tHeat > 1000) {
+        tHeat = now;
+        if (plOk() && typeof st !== 'undefined' && st == 'play') {
+          const h = map().h,
+            k = ck(pos.x, pos.z);
+          h[k] = (h[k] || 0) + 1;
+          dirty = 1;
+        }
+      }
+      if (dirty && now - tSave > 20000) {
+        tSave = now;
+        save();
+      }
+    }
+    // حدث قتل: (اسم القاتل، السلاح، اسم الضحية، t: 0 = الضحية من أعداء اللاعب · 1 = من فريق اللاعب)
+    function onKill(k, wp, v, t) {
+      try {
+        const V = LK[v],
+          K = LK[k],
+          vt = t ? 0 : 1,
+          vp = V || (v === 'أنت' && plOk() ? { x: pos.x, z: pos.z } : null);
+        if (vp) {
+          const dz = map().dz[vt],
+            c = ck(vp.x, vp.z);
+          dz[c] = (dz[c] || 0) + 1;
+        }
+        // أداء الأسلحة (بس بين البوتات)
+        if (K && K.e && K.wp && WP[K.wp]) (M.w[K.wp] || (M.w[K.wp] = [0, 0]))[0]++;
+        if (V && V.e && V.wp && WP[V.wp]) (M.w[V.wp] || (M.w[V.wp] = [0, 0]))[1]++;
+        // أسلوب اللاعب: بيقتل من قد إيه
+        if (k === 'أنت' && V && V.e && plOk()) {
+          const d = hyp(pos.x - V.x, pos.z - V.z);
+          M.st[d < 15 ? 'c' : d > 35 ? 'l' : 'm']++;
+        }
+        // زملاء الضحية بيعرفوا مكان القاتل
+        if (K && V && V.e) {
+          const mt = vt ? FE : FA;
+          for (const m of mt) {
+            const mb = m._b;
+            if (!mb || m === V.e || mb.vis || hyp(m.g.position.x - V.x, m.g.position.z - V.z) > 40) continue;
+            mb.lx = K.x + rr(-3, 3);
+            mb.lz = K.z + rr(-3, 3);
+            mb.hasL = true;
+            mb.seeT = Math.min(mb.seeT, 2);
+            mb.al = Math.max(mb.al, 4);
+          }
+        }
+        dirty = 1;
+      } catch (e) {}
+    }
+    const sN = () => M.st.c + M.st.m + M.st.l;
+    return {
+      tick,
+      onKill,
+      save,
+      // معامل مسافة القتال: الأعداء بيتأقلموا مع أسلوب اللاعب
+      rm(team) {
+        if (!team || sN() < 6) return 1;
+        const n = sN(),
+          c = M.st.c / n,
+          l = M.st.l / n;
+        return c > 0.55 ? 1.2 : l > 0.45 ? 0.8 : 1;
+      },
+      // وزن سلاح: أداء السلاح + أسلوب اللاعب (لفريق الأعداء)
+      wMul(k, team) {
+        const a = M.w[k];
+        let m = a ? Math.max(0.6, Math.min(1.8, (a[0] + 2) / (a[1] + 2))) : 1;
+        if (team && sN() >= 6) {
+          const n = sN(),
+            c = M.st.c / n,
+            l = M.st.l / n,
+            far = WP[k].rng >= 30;
+          if (c > 0.55) m *= far ? 1.3 : k === 'Shotgun' ? 0.7 : 1;
+          else if (l > 0.45) m *= far ? (k === 'Sniper' ? 0.8 : 1) : 1.25;
+        }
+        return m;
+      },
+      danger(team, x, z) {
+        const dz = map().dz[team],
+          cx = Math.floor(x / CS),
+          cz = Math.floor(z / CS);
+        let v = 0;
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) v += (dz[cx + i + ',' + (cz + j)] || 0) * (i || j ? 0.5 : 1);
+        return v;
+      },
+      // نقطة من أكتر أماكن اللاعب زيارةً (أو null لو لسه ماتعلمش كفاية)
+      hot() {
+        const h = map().h,
+          ks = Object.keys(h);
+        let tot = 0;
+        for (const k of ks) tot += h[k];
+        if (tot < 40) return null;
+        let r = Math.random() * tot;
+        for (const k of ks) if ((r -= h[k]) <= 0) {
+          const c = cc(k);
+          return { x: c.x + rr(-3, 3), z: c.z + rr(-3, 3) };
+        }
+        return null;
+      },
+      // أقل نقطة خطر من بين مرشحين
+      safest(team, arr) {
+        let b = arr[0],
+          bv = 1e9;
+        for (const p of arr) {
+          const v = BR.danger(team, p.x, p.z);
+          if (v < bv) {
+            bv = v;
+            b = p;
+          }
+        }
+        return b;
+      },
+      info: () => JSON.parse(JSON.stringify(M)),
+      reset() {
+        M = { w: {}, st: { c: 0, m: 0, l: 0 }, maps: {} };
+        cur = null;
+        dirty = 1;
+        save();
+      },
+    };
+  })();
 
   /* ------------------------------------------------------------ تصادم */
   function blocked(x, z, r) {
@@ -462,8 +703,9 @@ window.BOT = (function () {
   /* ------------------------------------------------------------ تهيئة بوت */
   function ini(e, team) {
     if (e._b) return e._b;
-    const P = PERS[(Math.random() * PERS.length) | 0],
-      wp = WP[e.wp] || WP['M4A1'],
+    const P = PERS[(Math.random() * PERS.length) | 0];
+    e.wp = pickWeapon(P, team);
+    const wp = WP[e.wp] || WP['M4A1'],
       g = e.g.position;
     const b = (e._b = {
       team,
@@ -588,7 +830,17 @@ window.BOT = (function () {
       cand.push({ c, p, d });
     }
     b.near = nc;
-    cand.sort((a, z) => a.d - z.d);
+    {
+      // تركيز النار: الهدف اللي زميل شايفه وبيضربه بيتقدّم في الترتيب (≈ 9م مقابل كل زميل)
+      const mt = team ? FE : FA;
+      for (const q of cand) {
+        let n = 0;
+        for (const m of mt) if (m !== e && m._b && m._b.vis && m._b.tg === q.c) n++;
+        q.n = n;
+        q.k = q.d - Math.min(2, n) * 9;
+      }
+    }
+    cand.sort((a, z) => a.k - z.k);
     let found = null;
     for (let i = 0; i < cand.length && i < 2; i++) {
       if (budget <= 0) {
@@ -606,6 +858,7 @@ window.BOT = (function () {
     if (found) {
       b.vis = true;
       b.tg = found.c;
+      b.fc = found.n || 0;
       b.seeT = 0;
       b.hasL = true;
       b.lx = found.p.x;
@@ -648,7 +901,7 @@ window.BOT = (function () {
   /* ------------------------------------------------------------- الإصابة */
   function hitP(b, c, d, moving) {
     const L = lv();
-    let p = cl(0.82 - d / 62, 0.1, 0.82);
+    let p = cl(0.82 - d / (62 * (b.wp.fo || 1)), 0.1, 0.82);
     p *= L.acc * b.sk * b.P.acc * b.wp.acc * (0.55 + 0.45 * b.aim);
     if (b.cr) p *= 1.1;
     if (b.jy > 0.05) p *= 0.75;
@@ -740,6 +993,27 @@ window.BOT = (function () {
   }
 
   /* ------------------------------------------------------------- الحركة */
+  // لو البوت بعيد (>26م) عن أقرب زميل بيرجّع مركز الزمايل الأحياء، وإلا null
+  function teamFar(e, g, team, thr) {
+    thr = thr || 26;
+    const mt = team ? FE : FA;
+    let n = 0,
+      sx = 0,
+      sz = 0,
+      nd = 1e9;
+    for (const m of mt) {
+      if (m === e) continue;
+      const p = m.g.position,
+        d = hyp(p.x - g.x, p.z - g.z);
+      if (d < nd) nd = d;
+      sx += p.x;
+      sz += p.z;
+      n++;
+    }
+    if (!n && !team && plOk()) return hyp(pos.x - g.x, pos.z - g.z) > thr ? { x: pos.x, z: pos.z } : null;
+    return n && nd > thr ? { x: sx / n, z: sz / n } : null;
+  }
+
   function moveBot(e, b, g, h, sp, dt, mates) {
     const ox = g.x,
       oz = g.z;
@@ -762,9 +1036,9 @@ window.BOT = (function () {
       const mx = g.x - m.g.position.x,
         mz = g.z - m.g.position.z,
         q = hyp(mx, mz);
-      if (q > 0.01 && q < 1.4) {
-        vx += (mx / q) * (1.4 - q) * 2.2;
-        vz += (mz / q) * (1.4 - q) * 2.2;
+      if (q > 0.01 && q < 2.4) {
+        vx += (mx / q) * (2.4 - q) * 1.6;
+        vz += (mz / q) * (2.4 - q) * 1.6;
       }
     }
     g.x += vx * dt;
@@ -826,7 +1100,7 @@ window.BOT = (function () {
     const d = tg && b.vis ? hyp(tp.x - g.x, tp.z - g.z) : 1e9;
     const G = o && o.G,
       carry = typeof CT !== 'undefined' && CT && typeof CF !== 'undefined' && CF.some((f) => f.c === e);
-    const rd = wp.rng * (0.85 + 0.3 * P.ag);
+    const rd = wp.rng * (0.85 + 0.3 * P.ag) * BR.rm(team);
 
     // الهدف يتحدد بعد كده في aim ramp
     if (b.vis) b.aim = Math.min(1, b.aim + dt / ((L.aimT * P.rt) / b.sk));
@@ -839,13 +1113,34 @@ window.BOT = (function () {
     } else if (!b.vis && b.seeT > 4 && b.am < wp.mag * 0.5 && b.rl <= 0) b.rl = wp.rl * rr(0.95, 1.1);
 
     // طلب غطا: صحة قليلة أو بيعمّر تحت النار
-    if (b.vis && b.cvT <= 0 && (b.needCv || (b.rl > 0 && P.cov * L.cov > 0.5 && d < 40 && b.cvCd <= 0))) {
+    if (
+      b.vis &&
+      b.cvT <= 0 &&
+      (b.needCv || (b.rl > 0 && P.cov * L.cov > 0.5 && d < 40 && b.cvCd <= 0) || (b.cvCd <= 0 && BR.danger(team, g.x, g.z) >= 3))
+    ) {
       const cv = findCover(g, tp.x, tp.z);
       b.needCv = false;
       b.cvCd = rr(6, 10);
       if (cv) {
         b.cv = cv;
         b.cvT = rr(2.8, 5.5);
+      } else {
+        // مفيش غطا قريب: يتراجع ناحية أقرب زميل
+        const mt = team ? FE : FA;
+        let bm = null,
+          bd = 1e9;
+        for (const m of mt) {
+          if (m === e) continue;
+          const d2 = hyp(m.g.position.x - g.x, m.g.position.z - g.z);
+          if (d2 < bd) {
+            bd = d2;
+            bm = m;
+          }
+        }
+        if (bm && bd > 4) {
+          b.cv = { x: bm.g.position.x, z: bm.g.position.z };
+          b.cvT = rr(2, 3.5);
+        }
       }
     }
 
@@ -875,6 +1170,16 @@ window.BOT = (function () {
       gx = b.lx;
       gz = b.lz;
       gs = 3;
+      if (P.fl > 0.5) {
+        // الزملاء بيضغطوا من الأمام وهو بيلف من الجنب
+        const fx = b.lx - g.x,
+          fz = b.lz - g.z,
+          fl = hyp(fx, fz) || 1;
+        if (fl > 14) {
+          gx += (-fz / fl) * 13 * b.sd;
+          gz += (fx / fl) * 13 * b.sd;
+        }
+      }
     } else {
       mode = 'adv';
     }
@@ -899,6 +1204,12 @@ window.BOT = (function () {
         gx = pos.x + b.off.x;
         gz = pos.z + b.off.z;
         gs = 5;
+      } else if (P.fl < 0.5 && teamFar(e, g, team, wp.fo >= 2 ? 12 : 26)) {
+        // بعيد عن الفريق: يرجع للتشكيل بدل ما يتفرّد (القناص بيفضل قريب من الفريق يغطيه)
+        const c = teamFar(e, g, team, wp.fo >= 2 ? 12 : 26);
+        gx = c.x;
+        gz = c.z;
+        gs = 7;
       } else if (n) {
         const dx = n.x - g.x,
           dz = n.z - g.z,
@@ -916,11 +1227,14 @@ window.BOT = (function () {
         b.wpT -= dt;
         if (!b.wp2 || b.wpT <= 0 || hyp(b.wp2.x - g.x, b.wp2.z - g.z) < 2) {
           const base = team ? MP.a : MP.e,
-            r = Math.min(26, (MP.b || 60) * 0.4);
-          b.wp2 = {
-            x: cl(base[0] + rr(-r, r), -MP.b, MP.b),
-            z: cl(base[1] + rr(-r, r), -(MP.bz || MP.b), MP.bz || MP.b),
-          };
+            r = Math.min(26, (MP.b || 60) * 0.4),
+            mk = () => ({
+              x: cl(base[0] + rr(-r, r), -MP.b, MP.b),
+              z: cl(base[1] + rr(-r, r), -(MP.bz || MP.b), MP.bz || MP.b),
+            });
+          // التعلّم: الأعداء أحيانًا بيروحوا لأماكن اللاعب المعتادة، والكل بيتجنب مناطق موت زمايله
+          const hot = team && Math.random() < 0.5 ? BR.hot() : null;
+          b.wp2 = hot ? { x: cl(hot.x, -MP.b, MP.b), z: cl(hot.z, -(MP.bz || MP.b), MP.bz || MP.b) } : BR.safest(team, [mk(), mk(), mk()]);
           b.wpT = rr(8, 14);
         }
         gx = b.wp2.x;
@@ -990,7 +1304,7 @@ window.BOT = (function () {
     if (mode === 'fight') {
       if (!b.cdec) {
         b.cdec = 1;
-        b.cr = d > 18 && Math.random() < L.crouch;
+        b.cr = d > 18 && (Math.random() < L.crouch || (wp.fo >= 2 && d > 25));
       }
       if (b.cr) sp *= 0.55;
       b.hopC -= dt;
@@ -1072,7 +1386,7 @@ window.BOT = (function () {
         if (b.bp <= 0) b.burst = Math.max(1, Math.round(rr(wp.b0, wp.b1) * (d < 12 ? 1.6 : d > 35 ? 0.6 : 1)));
       }
       // قنبلة
-      if (b.gT <= 0 && d > 10 && d < 26 && Math.random() < 0.5 * dt * P.gr * L.gr) {
+      if (b.gT <= 0 && d > 10 && d < 26 && Math.random() < 0.5 * dt * P.gr * L.gr * (1 + 0.6 * (b.fc || 0))) {
         b.gT = rr(25, 45);
         grenade(e, b, tg);
       }
@@ -1182,5 +1496,14 @@ window.BOT = (function () {
     return blocked(x, z, 0.8) ? [L[k][0], L[k][1]] : [x, z];
   }
 
-  return { begin, step, skin: applySkin, skins: SKINS, newSpawns, spawnAt, spawns: () => SP };
+  // نسمع على كل قتل من غير ما نغيّر game.js
+  const kill0 = window.kill;
+  if (typeof kill0 === 'function') {
+    window.kill = function (k, wp, v, t) {
+      BR.onKill(k, wp, v, t);
+      return kill0.apply(this, arguments);
+    };
+  }
+
+  return { begin, step, skin: applySkin, skins: SKINS, newSpawns, spawnAt, spawns: () => SP, brain: BR };
 })();

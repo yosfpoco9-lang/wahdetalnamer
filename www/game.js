@@ -2693,10 +2693,17 @@ function nextWave() {
   }
 }
 function start() {
+  if (typeof Shop != 'undefined') Shop.sanitize(selectedWeapons);
   if (selectedWeapons.length < 2) return;
   typeof applyAtt == 'function' && applyAtt();
   LD.length = 0;
   selectedWeapons.forEach((k) => LD.push(WK.indexOf(k)));
+  // المسدس الجانبي (ثالث سلاح): اللي اتختار من القائمة (مسدس أو ريفولفر). حامل العلم بيستخدم المسدس العادي (setW(2)) بغض النظر عنه
+  {
+    let sd = typeof selectedSidearm == 'string' ? WK.indexOf(selectedSidearm) : 2;
+    if (sd < 0) sd = 2;
+    if (LD.indexOf(sd) < 0) LD.push(sd);
+  }
   CT = selectedMode == 'ctf' ? 1 : 0;
   TD = selectedMode != 'waves';
   ctfClear();
@@ -2848,7 +2855,13 @@ function dmgE(o, d, by, hs, wp) {
   if (o.rp != null) {
     !by && window.HF && HF.hit(o, d, hs, 0);
     !by && window.MED && MED.rhit(o, hs);
-    NT.hit(o, d, hs, wp);
+    NT.hit(o, d, hs, wp, by);
+    return;
+  }
+  if (o.bid != null && NT.on) {
+    // بوت الأونلاين (عند المضيف): الضرر والقتل والنتيجة في net.js
+    !by && window.HF && HF.hit(o, d, hs, o.hp - d <= 0);
+    NT.botDmg(o, d, by ? by.bid : NT.id, hs, wp || (by && by.wp));
     return;
   }
   o.hp -= d;
@@ -2871,7 +2884,7 @@ function dmgE(o, d, by, hs, wp) {
       const kn = wp == 'سكين',
         pt = kn ? 30 : hs ? 15 : 10;
       pXp += pt;
-      xp(kn ? '+30 سكين' : hs ? '+15 رأس' : '+10');
+      xp((kn ? '+30 سكين' : hs ? '+15 رأس' : '+10') + gold('kill'));
       res[w] = Math.min(res[w] + Math.ceil(W[w].mag / 2), W[w].mag * 8);
     }
     if (CT) ctfLose(o);
@@ -3644,6 +3657,7 @@ let TD = true,
   dead = 0,
   dT = 0,
   pk = 0,
+  pCaps = 0, // استيلاءات العلم بتاعتي في الجولة (للدوري)
   dP = 0,
   mt = 600,
   ST = {},
@@ -3746,6 +3760,15 @@ function mkAl(x, z) {
 }
 function dmgAl(a, d, s) {
   if (a.veh) return;
+  if (a.rp != null) {
+    // لاعب حقيقي (زميل) بيضربه بوت عدو: الضرر بيروح للاعب نفسه
+    if (s && s.bid != null) NT.hit(a, d, 0, s.wp, s);
+    return;
+  }
+  if (a.bid != null && NT.on) {
+    NT.botDmg(a, d, s && s.bid != null ? s.bid : -1, 0, s && s.wp);
+    return;
+  }
   a.hp -= d;
   a.fl = 0.1;
   a.hf = 1;
@@ -3781,6 +3804,8 @@ function tdmStart() {
   dead = 0;
   pk = 0;
   dP = 0;
+  pCaps = 0;
+  window.League && League.start();
   mt = 1200;
   eT = 0;
   ST = {};
@@ -4022,9 +4047,33 @@ function endRound() {
   e.textContent = win > 0 ? 'فزت' : win < 0 ? 'أخسر' : 'تعادل';
   e.className = win > 0 ? 'w' : win < 0 ? 'l' : '';
   $('etb').innerHTML = tbl();
+  leagueEnd(A, B);
   $('ecd').textContent = '00:10';
   eT = 10;
   $('eor').classList.remove('hide');
+}
+// ===== دوري الأونلاين: كؤوس آخر المباراة (league.js) =====
+function leagueEnd(A, B) {
+  const box = $('elg');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!(NT.on && window.LanNet && LanNet.online && window.League)) return;
+  const all = Object.values(ST),
+    top = all.every((o) => o.nm == 'أنت' || o.k <= pk);
+  const r = League.award({ win: A > B, k: pk, d: dP, top, caps: pCaps, opp: all.some((o) => o.t == 1), sec: League.secs() });
+  box.innerHTML = r.ok
+    ? '<b>+' +
+      r.total +
+      ' 🏆</b> <small>' +
+      (r.win ? 'فوز +' + r.win : 'مفيش فوز') +
+      r.parts.map((p) => ' · ' + p[0] + ' +' + p[1]).join('') +
+      ' · إجمالي ' +
+      r.cups +
+      ' · ' +
+      r.tier +
+      (r.promoted ? ' ⬆️ درجة جديدة!' : '') +
+      '</small>'
+    : '<small>' + r.why + '</small>';
 }
 function dArc(s) {
   if (!s || !s.g) return;
@@ -4155,6 +4204,11 @@ function ctfEnd() {
   $('bh').classList.remove('on');
 }
 const fname = (f) => (f.t ? 'علم العدو' : 'علمنا');
+// ذهب المتجر: kill / pick / cap / ret (shop.js)
+function gold(ev) {
+  const n = typeof Shop == 'undefined' ? 0 : Shop.earn(ev);
+  return n ? ' · +' + n + ' 🪙' : ''; // نص يتضاف على إشعار الـXP
+}
 function ctfDrop(f, p) {
   f.c = null;
   f.atHome = false;
@@ -4194,6 +4248,7 @@ function ctfPick(f, m) {
     $('fc').style.display = 'block';
     banner('معاك علم العدو!');
     feed('أنت أخذت علم العدو');
+    xp('علم العدو' + gold('pick'));
   } else {
     m.g.add(f.g);
     f.g.position.set(0, 0.3, -0.45);
@@ -4214,8 +4269,9 @@ function ctfCap(t, m) {
     $('fc').style.display = 'none';
     setW(wPrev);
     pXp += 100;
-    xp('+100 علم');
+    xp('+100 علم' + gold('cap'));
     window.MED && MED.flag();
+    pCaps++;
   }
   banner(t ? 'العدو سجّل نقطة' : 'نقطة لفريقك! 🚩');
   if (!t) window.SFX && SFX.cheer();
@@ -4278,7 +4334,10 @@ function ctfUpdate(dt) {
         ot = CF[1 - t];
       for (const m of L) {
         const p = cpos(m);
-        if (my.atHome === false && !my.c && Math.hypot(p.x - my.pos.x, p.z - my.pos.z) < 2.2) ctfReturn(my);
+        if (my.atHome === false && !my.c && Math.hypot(p.x - my.pos.x, p.z - my.pos.z) < 2.2) {
+          ctfReturn(my);
+          if (m === 'me') xp('رجّعت علمك' + gold('ret'));
+        }
         if (!ot.c && m !== 'me' && Math.hypot(p.x - ot.pos.x, p.z - ot.pos.z) < 2.2) ctfPick(ot, m);
         if (ot.c === m && Math.hypot(p.x - my.home.x, p.z - my.home.z) < 2.6) {
           if (my.atHome) {

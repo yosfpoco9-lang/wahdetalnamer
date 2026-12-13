@@ -1,5 +1,7 @@
 let selectedMode = 'tdm';
 let selectedWeapons = ['rifle', 'sniper'];
+let selectedSidearm = 'pistol'; // المسدس الجانبي (ثالث سلاح): pistol أو revolver
+const SIDEARMS = ['pistol', 'revolver'];
 
 const modeButtons = document.querySelectorAll('.tu-mode-btn:not(.tu-mapb)');
 const weaponCards = document.querySelectorAll('.tu-weapon-card[data-weapon]');
@@ -11,7 +13,11 @@ function refreshWeaponUI() {
     const idx = selectedWeapons.indexOf(key);
     const slotTag = card.querySelector('.tu-weapon-slot');
 
-    if (idx === 0) {
+    if (SIDEARMS.indexOf(key) >= 0) {
+      const on = key === selectedSidearm;
+      card.classList.toggle('selected', on);
+      slotTag.textContent = on ? 'جانبي' : '';
+    } else if (idx === 0) {
       card.classList.add('selected');
       slotTag.textContent = 'أساسي';
     } else if (idx === 1) {
@@ -23,7 +29,7 @@ function refreshWeaponUI() {
     }
   });
 
-  countBadge.textContent = `تم اختيار ${selectedWeapons.length} / 2`;
+  countBadge.textContent = `تم اختيار ${selectedWeapons.length} / 2 + جانبي: ${selectedSidearm === 'revolver' ? 'ريفولفر' : 'مسدس'}`;
   // عدّاد الأسلحة المختارة على كل قسم
   document.querySelectorAll('.tu-cat').forEach((t) => {
     const n = document.querySelectorAll('.tu-cat-sec[data-cat="' + t.dataset.cat + '"] .tu-weapon-card.selected').length;
@@ -42,6 +48,16 @@ modeButtons.forEach((btn) => {
 weaponCards.forEach((card) => {
   card.addEventListener('click', () => {
     const key = card.dataset.weapon;
+    if (typeof Shop != 'undefined') Shop.decorate();
+    if (typeof Shop != 'undefined' && !Shop.owned(key)) {
+      Shop.open(key); // سلاح مقفول: افتح المتجر على السلاح ده
+      return;
+    }
+    if (SIDEARMS.indexOf(key) >= 0) {
+      selectedSidearm = key; // المسدسات بتتختار كسلاح جانبي منفصل عن الاتنين الأساسيين
+      refreshWeaponUI();
+      return;
+    }
     const idx = selectedWeapons.indexOf(key);
 
     if (idx !== -1) {
@@ -66,11 +82,17 @@ document.querySelectorAll('.tu-cat').forEach((t) => {
 
 // زرار البدء: إخفاء القائمة (تشغيل المعركة نفسه في game.js: start())
 document.getElementById('start-game-btn').addEventListener('click', () => {
+  if (typeof Shop != 'undefined') {
+    Shop.sanitize(selectedWeapons);
+    if (!Shop.owned(selectedSidearm)) selectedSidearm = 'pistol';
+  }
   if (selectedWeapons.length < 2) return;
   document.getElementById('main-menu').classList.add('hidden');
 });
 
+if (typeof Shop != 'undefined') Shop.sanitize(selectedWeapons);
 refreshWeaponUI();
+typeof Shop != 'undefined' && Shop.decorate();
 
 let selectedMap = 'airport';
 document.querySelectorAll('.tu-mapb').forEach((b) => {

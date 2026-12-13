@@ -166,7 +166,14 @@ const Prog = (function () {
       localStorage.setItem(KEY, JSON.stringify(s));
     } catch (e) {}
   };
-  const level = () => Math.floor(Math.sqrt(s.xp / 100)) + 1;
+  const level = () => (typeof Shop != 'undefined' ? Shop.level(s.xp) : Math.floor(Math.sqrt(s.xp / 100)) + 1);
+  // كل زيادة XP بتعدّي من هنا عشان المتجر يدّي العملات ومكافآت اللفلات
+  const gain = (n) => {
+    const o = s.xp;
+    s.xp += n;
+    if (typeof Shop != 'undefined') Shop.onGain(n, o, s.xp);
+  };
+  if (typeof Shop != 'undefined') Shop.init(s.xp);
   return {
     get s() {
       return s;
@@ -188,7 +195,7 @@ const Prog = (function () {
         s.draws++;
         xp += 25;
       }
-      s.xp += xp;
+      gain(xp);
       save();
     },
     // نهاية وضع الموجات
@@ -198,21 +205,23 @@ const Prog = (function () {
       s.deaths++;
       s.bestWave = Math.max(s.bestWave, wave);
       s.bestKills = Math.max(s.bestKills, k);
-      s.xp += xp + wave * 20;
+      gain(xp + wave * 20);
       save();
     },
     addXp(n) {
       if (n > 0 && isFinite(n)) {
-        s.xp += n;
+        gain(n);
         save();
       }
     }, // مكافآت الميداليات
     reset() {
       s = Object.assign({}, Z);
       save();
+      if (typeof Shop != 'undefined') Shop.reset();
     },
   };
 })();
+if (typeof Shop != 'undefined') Shop.decorate(); // بعد ما Prog يجهز (اللفل بيتحسب منه)
 
 (function () {
   const $ = (i) => document.getElementById(i);
@@ -270,7 +279,10 @@ const Prog = (function () {
     PName.set($('cfg-name').value);
     $('cfg').classList.add('hidden');
   });
-  $('cfg-name').addEventListener('input', (e) => PName.set(e.target.value));
+  $('cfg-name').addEventListener('input', (e) => {
+    PName.set(e.target.value);
+    if (typeof Shop != 'undefined') Shop.decorate();
+  });
   $('cfg-name').addEventListener('change', () => {
     $('cfg-name').value = PName.get();
   });

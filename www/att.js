@@ -453,6 +453,31 @@
     },
   };
 
+  // ================= الأسعار (ذهب 🪙) =================
+  // سعر افتراضي لكل خانة، واستثناءات 'خانة:ملحق'. الملكية في Shop (shop.js) بمفتاح 'سلاح:خانة:ملحق'
+  const SLOT_PRICE = { optic: 40, muzzle: 50, choke: 30, barrel: 50, grip: 25, mag: 40, belt: 50, cell: 50, batt: 50, ammo: 80, shell: 60, laser: 30, stock: 35, bolt: 60, trigger: 60, tube: 40, warhead: 100, motor: 80, load: 70, coil: 120, cap: 80, core: 120 };
+  const OPT_PRICE = {
+    'optic:rd': 20, 'optic:cq': 20, 'optic:holo': 30, 'optic:x2': 40, 'optic:x3': 50, 'optic:x4': 70, 'optic:x6': 100, 'optic:x8': 130, 'optic:x10': 160, 'optic:x12': 200,
+    'muzzle:fh': 30, 'muzzle:sup': 60, 'muzzle:boost': 80,
+    'barrel:short': 30, 'barrel:light': 30, 'barrel:rifled': 70,
+    'grip:stub': 20, 'grip:bipod': 50,
+    'mag:compact': 30, 'mag:drum': 90, 'belt:b100': 90, 'belt:cmp': 30,
+    'ammo:light': 40, 'ammo:heavy': 100,
+    'laser:red': 20, 'laser:full': 60,
+    'stock:cheek': 40,
+  };
+  const priceOf = (sid, oid) => (OPT_PRICE[sid + ':' + oid] !== undefined ? OPT_PRICE[sid + ':' + oid] : SLOT_PRICE[sid] || 50);
+  const akey = (wk, sid, oid) => wk + ':' + sid + ':' + oid;
+  const hasShop = () => typeof Shop != 'undefined' && Shop.attOwned;
+  const owns = (wk, sid, oid) => !hasShop() || Shop.attOwned(akey(wk, sid, oid));
+  // الاختيارات المملوكة بس (اللي مش مملوك مبيتطبقش)
+  const effSel = (k) => {
+    const m = sel[k] || {},
+      o = {};
+    Object.keys(m).forEach((sid) => owns(k, sid, m[sid]) && (o[sid] = m[sid]));
+    return o;
+  };
+
   // ================= الحفظ =================
   function load() {
     try {
@@ -478,6 +503,13 @@
     });
     sel[k] = m;
   });
+  // أول مرة بعد نظام الأسعار: اللي مركّبه اللاعب بالفعل يفضل ملكه، وبعد كده أي حاجة مش مملوكة بتتشال
+  if (hasShop()) {
+    const cur0 = [];
+    KEYS.forEach((k) => Object.keys(sel[k]).forEach((sid) => cur0.push(akey(k, sid, sel[k][sid]))));
+    Shop.grandfather(cur0);
+    KEYS.forEach((k) => Object.keys(sel[k]).forEach((sid) => owns(k, sid, sel[k][sid]) || delete sel[k][sid]));
+  }
   function chosen(i, m) {
     const cfg = CFG[KEYS[i]],
       out = [];
@@ -745,7 +777,7 @@
   window.applyAtt = function () {
     snap();
     for (let i = 0; i < KEYS.length; i++) {
-      const m = calc(i, sel[KEYS[i]] || {});
+      const m = calc(i, effSel(KEYS[i]));
       const X = W[i];
       Object.keys(X).forEach((k) => delete X[k]);
       Object.assign(X, W0[i]);
@@ -774,7 +806,7 @@
       }
       ZR[i] = m.rd ? 1 : 0;
       {
-        const e = visualize(i, sel[KEYS[i]] || {});
+        const e = visualize(i, effSel(KEYS[i]));
         if (W0[i].fz !== undefined) X.fz = W0[i].fz - e;
       }
     }
@@ -882,7 +914,9 @@
               o.icon +
               '</span><span class="att-opt-nm">' +
               o.name +
-              '</span></button>',
+              '</span>' +
+              (owns(k, s.id, o.id) ? '' : '<span class="att-pr">🔒 ' + priceOf(s.id, o.id) + ' 🪙</span>') +
+              '</button>',
           )
           .join('') +
         '</div></div>';
@@ -906,7 +940,17 @@
       o.o.name +
       '</b>' +
       (on ? '<em class="att-on">مركّب ✓</em>' : '') +
-      '</div><p>' +
+      '</div>' +
+      (owns(KEYS[cur], o.slot, o.o.id)
+        ? ''
+        : '<div class="att-buy"><span>🔒 ' +
+          priceOf(o.slot, o.o.id) +
+          ' 🪙 · رصيدك ' +
+          (hasShop() ? Shop.coins : 0) +
+          '</span><button type="button" id="att-buy"' +
+          (hasShop() && Shop.coins >= priceOf(o.slot, o.o.id) ? '' : ' disabled') +
+          '>شراء وتركيب</button></div>') +
+      '<p>' +
       o.o.desc +
       '</p><div class="att-chips">' +
       effectChips(o.o, cur)
@@ -1003,11 +1047,22 @@
       focusOpt = null;
       renderAll();
     });
+    $('att-info').addEventListener('click', (e) => {
+      if (!e.target.closest('#att-buy') || !focusOpt || !hasShop()) return;
+      const wk = KEYS[cur];
+      if (Shop.buyAtt(akey(wk, focusOpt.slot, focusOpt.o.id), priceOf(focusOpt.slot, focusOpt.o.id))) {
+        sel[wk][focusOpt.slot] = focusOpt.o.id;
+        save();
+        renderAll();
+      }
+    });
     $('att-slots').addEventListener('click', (e) => {
       const p = e.target.closest('.att-pre');
       if (p) {
         const pr = CFG[KEYS[cur]].presets[+p.dataset.p];
-        sel[KEYS[cur]] = Object.assign({}, pr[2]);
+        const pm = {};
+        Object.keys(pr[2]).forEach((sid) => owns(KEYS[cur], sid, pr[2][sid]) && (pm[sid] = pr[2][sid]));
+        sel[KEYS[cur]] = pm; // بيتركّب اللي مملوك بس
         save();
         focusOpt = null;
         renderAll();
@@ -1017,7 +1072,7 @@
       if (!b) return;
       const s = CFG[KEYS[cur]].slots.find((x) => x.id === b.dataset.s),
         o = s.opts.find((x) => x.id === b.dataset.o);
-      setOpt(s.id, o.id);
+      if (owns(KEYS[cur], s.id, o.id)) setOpt(s.id, o.id);
       focusOpt = { slot: s.id, o };
       const sc = $('att-slots').scrollTop;
       renderTabs();
@@ -1034,5 +1089,5 @@
   else init();
 
   // للاختبار
-  window.__ATT = { CFG, KEYS, calc, sel: () => sel };
+  window.__ATT = { CFG, KEYS, calc, sel: () => sel, priceOf, effSel };
 })();
