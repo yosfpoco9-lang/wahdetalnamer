@@ -109,9 +109,101 @@ const NT = (function () {
     else LN().sendHost(o);
   }
 
+
+  // ---------- الشات (واي فاي + أونلاين) ----------
+  // {t:'chat',x} عميل -> المضيف/السيرفر · {t:'cm',n,tm,x} المضيف/السيرفر -> الكل (n الاسم، tm الفريق، x النص)
+  let chatEl = null;
+  function chatUI() {
+    if (chatEl || typeof document == 'undefined' || !document.body) return chatEl;
+    const w = document.createElement('div');
+    w.id = 'cht';
+    w.className = 'hide';
+    w.innerHTML =
+      '<button type="button" id="cht-b" aria-label="شات">💬</button><div id="cht-l"></div>' +
+      '<div id="cht-i" class="hide"><input id="cht-t" maxlength="80" autocomplete="off" placeholder="اكتب رسالة…" enterkeyhint="send">' +
+      '<button type="button" id="cht-s">➤</button><button type="button" id="cht-x">✕</button></div>';
+    document.body.appendChild(w);
+    const inp = w.querySelector('#cht-t'),
+      bar = w.querySelector('#cht-i');
+    const open = () => {
+      bar.classList.remove('hide');
+      try {
+        document.exitPointerLock && document.exitPointerLock();
+      } catch (e) {}
+      inp.focus();
+    };
+    const close = () => {
+      bar.classList.add('hide');
+      inp.blur();
+    };
+    const send = () => {
+      chatSend(inp.value);
+      inp.value = '';
+      close();
+    };
+    w.querySelector('#cht-b').onclick = () => (bar.classList.contains('hide') ? open() : close());
+    w.querySelector('#cht-s').onclick = send;
+    w.querySelector('#cht-x').onclick = close;
+    // الكتابة ما تحرّكش اللاعب (WASD/مسافة/Enter بتوصل لـwindow وبتشغّل اللعبة)
+    ['keydown', 'keyup', 'keypress'].forEach((n) =>
+      inp.addEventListener(n, (e) => {
+        e.stopPropagation();
+        if (n == 'keydown') {
+          if (e.key == 'Enter') send();
+          else if (e.key == 'Escape') close();
+        }
+      }),
+    );
+    // زرار T على الكمبيوتر يفتح الشات
+    addEventListener('keydown', (e) => {
+      if (A.on && !e.repeat && (e.key == 't' || e.key == 'T') && bar.classList.contains('hide') && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        open();
+      }
+    });
+    chatEl = w;
+    return w;
+  }
+  function chatShow(on) {
+    const w = chatUI();
+    if (!w) return;
+    w.classList.toggle('hide', !on);
+    if (!on) {
+      w.querySelector('#cht-l').innerHTML = '';
+      w.querySelector('#cht-i').classList.add('hide');
+    }
+  }
+  function chatLine(n, tm, x) {
+    const w = chatUI();
+    if (!w || !A.on) return;
+    const L = w.querySelector('#cht-l'),
+      d = document.createElement('div'),
+      b = document.createElement('b'),
+      t = document.createElement('span');
+    b.className = rel(tm) === 0 ? 'bl' : 'r';
+    b.textContent = String(n).slice(0, 14) + ': ';
+    t.textContent = String(x).slice(0, 80);
+    d.appendChild(b);
+    d.appendChild(t);
+    L.appendChild(d);
+    setTimeout(() => d.remove(), 9000);
+    while (L.children.length > 5) L.firstChild.remove();
+  }
+  function chatSend(x) {
+    x = String(x || '').trim().slice(0, 80);
+    if (!x || !A.on) return;
+    if (A.isHost) {
+      const me = pl(A.id);
+      const n = me ? me.name : 'أنا';
+      chatLine(n, A.team, x);
+      LN().sendAll({ t: 'cm', f: A.id, n, tm: A.team, x });
+    } else LN().sendHost({ t: 'chat', f: A.id, x });
+  }
+
   // ---------- بدء المباراة ----------
   function startLocal(cfg) {
     A.on = true;
+    chatShow(true);
     A.isHost = LN().isHost;
     A.run = !!cfg.br; // مشغّل البوتات (أونلاين)
     A.id = LN().myId;
@@ -638,6 +730,19 @@ const NT = (function () {
       case 'fs':
         applyFs(m);
         break;
+      case 'chat': {
+        // (واي فاي) العميل بيبعت للمضيف والمضيف بيوزّعها على الكل
+        if (!A.isHost) break;
+        const p = pl(m.f),
+          x = String(m.x || '').trim().slice(0, 80);
+        if (!p || !x) break;
+        chatLine(p.name, p.team, x);
+        LN().sendAll({ t: 'cm', f: 0, n: p.name, tm: p.team, x });
+        break;
+      }
+      case 'cm':
+        chatLine(m.n, m.tm, m.x);
+        break;
       case 'end':
         applyEnd(m);
         break;
@@ -824,6 +929,7 @@ const NT = (function () {
   function quit(fromNet) {
     if (!A.on) return;
     A.on = false;
+    chatShow(false);
     A.run = false;
     for (const id of [...RP.keys()]) dropProxy(id, false);
     BE.clear();
@@ -870,6 +976,7 @@ const NT = (function () {
     onMsg,
     onDrop,
     quit,
+    chatSend,
     vehOk,
     vehSeat,
     vehLeave,

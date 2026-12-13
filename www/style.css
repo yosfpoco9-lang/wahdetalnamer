@@ -3220,17 +3220,18 @@ body.fj.lh #js {
   border-radius: 6px; background: rgba(0, 0, 0, 0.75); color: #ffd98a;
 }
 #lvt {
-  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 66px); transform: translate(-50%, -30px);
-  opacity: 0; pointer-events: none; z-index: 251; display: flex; gap: 12px; align-items: center;
-  padding: 10px 18px 10px 14px; border-radius: 14px; background: rgba(11, 17, 23, 0.94);
-  border: 2px solid var(--tu-amber); box-shadow: 0 0 22px -2px var(--tu-amber), 0 6px 18px rgba(0, 0, 0, 0.5);
-  color: #fff; direction: rtl; transition: opacity 0.35s, transform 0.35s;
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 4px); transform: translate(-50%, -20px);
+  opacity: 0; pointer-events: none; z-index: 251; display: flex; gap: 6px; align-items: center;
+  max-width: 70vw; padding: 3px 12px; border-radius: 999px; background: rgba(11, 17, 23, 0.88);
+  border: 1px solid var(--tu-amber); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  color: #fff; direction: rtl; transition: opacity 0.3s, transform 0.3s; white-space: nowrap; overflow: hidden;
 }
 #lvt.show { opacity: 1; transform: translate(-50%, 0); }
-#lvt i { font-style: normal; font-size: 38px; line-height: 1; }
-#lvt small { display: block; font-size: 12px; color: var(--tu-amber); font-weight: 800; }
-#lvt b { display: block; font-size: 19px; }
-#lvt em { font-style: normal; font-size: 11px; color: #ffd98a; }
+#lvt i { font-style: normal; font-size: 14px; line-height: 1; }
+#lvt div { display: flex; gap: 6px; align-items: baseline; overflow: hidden; }
+#lvt small { display: inline; font-size: 10px; color: var(--tu-amber); font-weight: 800; }
+#lvt b { display: inline; font-size: 12px; }
+#lvt em { font-style: normal; font-size: 10px; color: #ffd98a; overflow: hidden; text-overflow: ellipsis; }
 
 /* ===== أسعار الملحقات (att.js) ===== */
 .att-pr { display: block; font-size: 9px; font-weight: 800; color: #ffd98a; margin-top: 2px; }
@@ -3522,3 +3523,17 @@ body.fj.lh #js {
     gap: 8px;
   }
 }
+
+/* ===== الشات (net.js) ===== */
+#cht { position: fixed; z-index: 45; left: calc(env(safe-area-inset-left, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 136px); display: flex; gap: 6px; align-items: flex-start; direction: rtl; }
+#cht.hide { display: none; }
+#cht-b { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #ffffff55; background: #0b1117b3; color: #fff; font-size: 16px; padding: 0; line-height: 1; }
+#cht-l { max-width: 38vw; font-size: 12px; font-weight: 700; pointer-events: none; text-align: right; }
+#cht-l div { margin-bottom: 2px; padding: 1px 7px; background: #0b1117b3; color: #fff; border-radius: 3px; word-break: break-word; }
+#cht-l b.bl { color: #6ab0ff; }
+#cht-l b.r { color: #ff6b5a; }
+#cht-i { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 6px); left: 50%; transform: translateX(-50%); width: min(78vw, 460px); display: flex; gap: 6px; padding: 6px; border-radius: 10px; background: #0b1117ee; border: 1px solid #e2a72e; }
+#cht-i.hide { display: none; }
+#cht-t { flex: 1; min-width: 0; font-size: 16px; padding: 6px 10px; border-radius: 6px; border: 0; background: #1b2630; color: #fff; direction: rtl; }
+#cht-i button { border: 0; border-radius: 6px; padding: 0 12px; font-size: 16px; background: #e2a72e; color: #000; }
+#cht-x { background: #3a4651 !important; color: #fff !important; }
