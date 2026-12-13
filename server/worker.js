@@ -1,10 +1,6 @@
-// ريلاي وحدة النمر أونلاين — Cloudflare Worker + Durable Object.
-// كل غرفة = Durable Object واحد. المضيف هو المرجع (زي الواي فاي)، والريلاي بس بيوصّل الرسائل:
-//   عميل -> المضيف  : {t:"msg", id, d}
-//   المضيف -> عميل  : {to:id, d}  أو  {to:"*", d, x:exceptId}
-//   أحداث للمضيف    : {t:"conn", id} / {t:"drop", id}
-//   أحداث للعميل    : {t:"hello", id} / {t:"closed"}
-const MAX = 12; // 6 ضد 6 (المضيف + 11)
+// سيرفر وحدة النمر أونلاين — Cloudflare Worker + Durable Object (الكلاس Match تحت). كل مباراة عامة = Durable Object واحد.
+// السيرفر هو المضيف: مفيش لاعب مضيف، وكل اللاعبين عملاء بيدخلوا /play/<الخريطة>/<النوع>/<رقم> عن طريق WebSocket.
+const MAX = 12; // 6 ضد 6
 const MAPS = ['airport', 'hangar', 'port', 'desert'];
 const MODES = ['tdm', 'ctf'];
 const SHARDS = 2; // عدد السيرفرات لكل (خريطة + نوع)، لازم يطابق SHARDS في online.js
@@ -28,7 +24,7 @@ export default {
       const out = await Promise.all(
         jobs.map(async ([m, d, n]) => {
           try {
-            const r = await env.ROOM.get(env.ROOM.idFromName('play-' + m + '-' + d + '-' + n)).fetch(
+            const r = await env.MATCH.get(env.MATCH.idFromName('play-' + m + '-' + d + '-' + n)).fetch(
               'https://room/status',
             );
             return { m, d, n, c: (await r.json()).c | 0 };
@@ -41,129 +37,441 @@ export default {
       return new Response(cache.v, { headers: H });
     }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
-    // مباراة عامة: /play/<الخريطة>/<النوع tdm|ctf>/<رقم السيرفر> — أول واحد بيدخل بيبقى المضيف، والباقي بيدخلوا عليه
+    // مباراة عامة: /play/<الخريطة>/<النوع tdm|ctf>/<رقم السيرفر> — السيرفر هو المضيف، وكل اللاعبين عملاء
     const pm = url.pathname.match(/^\/play\/(airport|hangar|port|desert)\/(tdm|ctf)\/([1-9])$/);
-    if (pm) return env.ROOM.get(env.ROOM.idFromName('play-' + pm[1] + '-' + pm[2] + '-' + pm[3])).fetch(req);
-    const m = url.pathname.match(/^\/room\/([A-Za-z0-9]{5})\/(host|join)$/);
-    if (!m) return new Response('not found', { status: 404 });
-    const code = m[1].toUpperCase();
-    return env.ROOM.get(env.ROOM.idFromName(code)).fetch(req);
+    if (pm) return env.MATCH.get(env.MATCH.idFromName('play-' + pm[1] + '-' + pm[2] + '-' + pm[3])).fetch(req);
+    return new Response('not found', { status: 404 });
   },
 };
 
-export class Room {
+function safe(ws, o) {
+  try {
+    ws && ws.send(JSON.stringify(o));
+  } catch (e) {}
+}
+
+// ================= Match: مباراة أونلاين السيرفر فيها هو المضيف =================
+// اللاعبين كلهم عملاء. السيرفر هو المرجع لـ: قايمة اللاعبين والفرق، الدخول والخروج، بدء الجولة ونهايتها وإعادتها،
+// النتيجة والوقت، وضع العلم، تجميع حالات اللاعبين وبثّها، وتوصيل الإصابات والطلقات.
+// البوتات لسه بتتحرك عند «مشغّل البوتات» (أول لاعب حقيقي، وبيتنقل لغيره لو خرج) — الخطوة الجاية تنقلها هنا.
+//   عميل -> سيرفر : {t:"join",name} {t:"s",s} {t:"h",to,d,w} {t:"k",b,w} {t:"tr"|"bm",...}  (المشغّل كمان: {t:"bs",a} وk/h بإسم بوت)
+//   سيرفر -> عميل : hello lobby go pj bl left br S(حالات+أحداث+نتيجة+وقت) kd end fe fs h
+const TEAM_SIZE = 6; // أقصى عدد في الفريق (لاعبين + بوتات)
+const BOT_BASE = 100; // أرقام البوتات بتبدأ من هنا (اللاعبين الحقيقيين من 1 لـ99)
+const BOT_NAMES = ['Falcon', 'Viper', 'Shadow', 'Hunter', 'Cobra', 'Ghost', 'Raven', 'Wolf', 'Phantom', 'Storm', 'Blaze', 'Nomad'];
+const WIN_SCORE = 30; // قتلات وضع المواجهة
+const CAP_WIN = 3; // استيلاءات وضع العلم
+const MATCH_TIME = 600; // ثواني
+const TICK_MS = 83; // ~12 مرة في الثانية
+const NEXT_ROUND = 10.5; // ثواني بين نهاية الجولة وبداية اللي بعدها
+const BASES = {
+  // قاعدة الفريق 0 (a) والفريق 1 (e) لكل خريطة — لازم تطابق MPS في الكلاينت
+  airport: { a: [-128, -8], e: [128, -8] },
+  port: { a: [-46, 46], e: [46, -46] },
+  hangar: { a: [-28, 28], e: [28, -28] },
+  desert: { a: [-95, 95], e: [95, -95] },
+};
+
+export class Match {
   constructor(state) {
     this.state = state;
-    this.host = null; // WebSocket المضيف
-    this.peers = new Map(); // id -> WebSocket
-    this.next = 1;
+    this.map = 'airport';
+    this.mode = 'tdm';
+    this.noTimer = false; // للاختبارات
+    this.wipe();
+  }
+
+  wipe() {
+    this.peers = new Map(); // id -> WebSocket (اللاعبين الحقيقيين)
+    this.pl = []; // القايمة: [{id,name,team,bot?}] (اللاعبين + البوتات)
+    this.runner = 0; // مشغّل البوتات
+    this.status = 'idle'; // idle | play | over
+    this.sc = [0, 0];
+    this.cap = [0, 0];
+    this.mt = MATCH_TIME;
+    this.t = 0; // ساعة السيرفر (ثواني)
+    this.overAt = 0;
+    this.latest = new Map(); // id -> آخر حالة [id,x,z,yaw,mv,crh,y]
+    this.pend = []; // أحداث (طلقات/انفجارات) للدفعة الجاية
+    this.FL = [0, 1].map(() => ({ c: -1, home: true, x: 0, z: 0, rt: 0 }));
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.last = 0;
+  }
+
+  humans() {
+    return this.pl.filter((p) => !p.bot);
+  }
+  get(id) {
+    return this.pl.find((p) => p.id === id);
+  }
+  get ctf() {
+    return this.mode === 'ctf';
   }
 
   async fetch(req) {
     if (typeof req === 'string' || req.headers.get('Upgrade') !== 'websocket') {
-      return new Response(JSON.stringify({ c: this.host ? this.peers.size + 1 : 0 }), {
-        headers: { 'content-type': 'application/json' },
-      });
+      return new Response(JSON.stringify({ c: this.humans().length }), { headers: { 'content-type': 'application/json' } });
     }
-    const path = new URL(req.url).pathname;
-    let role = path.endsWith('/host') ? 'host' : path.endsWith('/join') ? 'join' : this.host ? 'join' : 'host';
+    const pm = new URL(req.url).pathname.match(/^\/play\/(airport|hangar|port|desert)\/(tdm|ctf)\//);
+    if (pm && this.status === 'idle') {
+      this.map = pm[1];
+      this.mode = pm[2];
+    }
     const pair = new WebSocketPair();
     const [client, ws] = Object.values(pair);
     ws.accept();
-
-    if (role === 'host') {
-      if (this.host) {
-        this.reject(ws, 'taken');
-        return new Response(null, { status: 101, webSocket: client });
-      }
-      this.host = ws;
-      ws.send(JSON.stringify({ t: 'hosted' }));
-      ws.addEventListener('message', (e) => this.fromHost(e.data));
-      const close = () => {
-        if (this.host !== ws) return;
-        this.host = null;
-        for (const p of this.peers.values()) {
-          safe(p, { t: 'closed' });
-          try {
-            p.close(1000, 'host left');
-          } catch (e) {}
-        }
-        this.peers.clear();
-        this.next = 1;
-      };
-      ws.addEventListener('close', close);
-      ws.addEventListener('error', close);
-    } else {
-      if (!this.host) {
-        this.reject(ws, 'nohost');
-        return new Response(null, { status: 101, webSocket: client });
-      }
-      if (this.peers.size + 1 >= MAX) {
-        this.reject(ws, 'full');
-        return new Response(null, { status: 101, webSocket: client });
-      }
-      const id = this.next++;
-      this.peers.set(id, ws);
-      safe(ws, { t: 'hello', id });
-      safe(this.host, { t: 'conn', id });
-      ws.addEventListener('message', (e) => {
-        if (typeof e.data === 'string' && e.data.length < 8192) safe(this.host, { t: 'msg', id, d: e.data });
-      });
-      const drop = () => {
-        if (this.peers.get(id) !== ws) return;
-        this.peers.delete(id);
-        safe(this.host, { t: 'drop', id });
-      };
-      ws.addEventListener('close', drop);
-      ws.addEventListener('error', drop);
-    }
+    this.accept(ws);
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  reject(ws, why) {
-    safe(ws, { t: 'err', why });
-    try {
-      ws.close(1008, why);
-    } catch (e) {}
+  // اتصال جديد: بيتدّى رقم وبيستنى رسالة join
+  accept(ws) {
+    if (this.peers.size >= MAX) {
+      safe(ws, { t: 'err', why: 'full' });
+      try {
+        ws.close(1008, 'full');
+      } catch (e) {}
+      return 0;
+    }
+    let id = 1;
+    while (this.peers.has(id)) id++;
+    this.peers.set(id, ws);
+    safe(ws, { t: 'hello', id });
+    ws.addEventListener('message', (e) => {
+      if (typeof e.data === 'string' && e.data.length < 8192) this.onMsg(id, e.data);
+    });
+    const drop = () => this.drop(id, ws);
+    ws.addEventListener('close', drop);
+    ws.addEventListener('error', drop);
+    return id;
   }
 
-  fromHost(raw) {
+  // ---------- القايمة والبوتات ----------
+  botName(slot, taken) {
+    let n = BOT_NAMES[slot % BOT_NAMES.length];
+    while (taken.some((x) => x.name === n)) n += '·';
+    return n;
+  }
+  withBots(list) {
+    const out = list.map((p) => ({ id: p.id, name: p.name, team: p.team }));
+    if (!out.length) return out;
+    let k = 0;
+    for (const t of [0, 1]) {
+      for (let n = out.filter((p) => p.team === t).length; n < TEAM_SIZE; n++, k++)
+        out.push({ id: BOT_BASE + k, name: this.botName(k, out), team: t, bot: 1 });
+    }
+    return out;
+  }
+  addBot(team) {
+    let id = BOT_BASE;
+    while (this.get(id)) id++;
+    if (id >= BOT_BASE + 2 * TEAM_SIZE) return null;
+    const p = { id, name: this.botName(id - BOT_BASE, this.pl), team, bot: 1 };
+    this.pl.push(p);
+    return p;
+  }
+  removeBot(team) {
+    const b = [...this.pl].reverse().find((x) => x.bot && x.team === team);
+    if (!b) return null;
+    if (this.ctf) this.flagDropFor(b.id);
+    this.latest.delete(b.id);
+    this.pl.splice(this.pl.indexOf(b), 1);
+    this.sendAll({ t: 'bl', f: 0, v: b.id });
+    return b;
+  }
+  uniqueName(n) {
+    n = String(n || 'لاعب').trim().slice(0, 14) || 'لاعب';
+    if (n === 'أنت') n = 'لاعب';
+    let u = n,
+      i = 2;
+    while (this.pl.some((p) => p.name === u)) u = n.slice(0, 12) + ' ' + i++;
+    return u;
+  }
+  pickTeam() {
+    const h = this.humans();
+    const a = h.filter((p) => p.team === 0).length,
+      b = h.filter((p) => p.team === 1).length;
+    return a < b ? 0 : b < a ? 1 : Math.random() < 0.5 ? 0 : 1;
+  }
+
+  // ---------- الإرسال ----------
+  // رسائل اللعبة بتتلف في {t:"msg", d} زي ما ناقل الأونلاين (online.js) متعود، وبعدين لان.js بيفك d
+  wrap(o) {
+    return JSON.stringify({ t: 'msg', d: JSON.stringify(o) });
+  }
+  sendTo(id, o) {
+    const ws = this.peers.get(id);
+    if (ws)
+      try {
+        ws.send(this.wrap(o));
+      } catch (e) {}
+  }
+  sendAll(o, exceptId) {
+    const s = this.wrap(o);
+    for (const p of this.pl) {
+      if (p.bot || p.id === exceptId) continue;
+      const ws = this.peers.get(p.id);
+      if (ws)
+        try {
+          ws.send(s);
+        } catch (e) {}
+    }
+  }
+  roster() {
+    return this.pl.map((p) => (p.bot ? { id: p.id, name: p.name, team: p.team, bot: 1 } : { id: p.id, name: p.name, team: p.team }));
+  }
+  goMsg(id) {
+    return { t: 'go', f: 0, map: this.map, mode: this.mode, players: this.roster(), br: id === this.runner ? 1 : 0 };
+  }
+
+  // ---------- الرسائل ----------
+  onMsg(id, raw) {
     let m;
     try {
       m = JSON.parse(raw);
     } catch (e) {
       return;
     }
-    if (!m || (typeof m.d !== 'string' && m.t !== 'kick')) return;
-    if (m.t === 'kick') {
-      const p = this.peers.get(m.id);
-      if (p) {
-        this.peers.delete(m.id);
-        try {
-          p.close(1000, 'kicked');
-        } catch (e) {}
+    if (!m || typeof m.t !== 'string') return;
+    if (m.t === 'join') return this.join(id, m);
+    const me = this.get(id);
+    if (!me) return; // لسه ما دخلش
+    switch (m.t) {
+      case 's': {
+        const s = m.s;
+        if (this.status !== 'play' || !Array.isArray(s) || s.length !== 7 || !s.every(Number.isFinite)) return;
+        s[0] = id;
+        this.latest.set(id, s);
+        break;
       }
-      return;
-    }
-    const out = JSON.stringify({ t: 'msg', d: m.d });
-    if (m.to === '*') {
-      for (const [id, p] of this.peers)
-        if (id !== m.x)
-          try {
-            p.send(out);
-          } catch (e) {}
-    } else {
-      const p = this.peers.get(m.to);
-      if (p)
-        try {
-          p.send(out);
-        } catch (e) {}
+      case 'bs': {
+        if (id !== this.runner || this.status !== 'play' || !Array.isArray(m.a) || m.a.length > 2 * TEAM_SIZE) return;
+        for (const s of m.a) {
+          if (!Array.isArray(s) || s.length !== 7 || !s.every(Number.isFinite)) continue;
+          const b = this.get(s[0]);
+          if (b && b.bot) this.latest.set(s[0], s);
+        }
+        break;
+      }
+      case 'h': {
+        if (this.status !== 'play' || !Number.isFinite(m.d) || m.d <= 0 || m.d > 1000) return;
+        const from = id === this.runner && this.get(m.f) && this.get(m.f).bot ? m.f : id; // المشغّل بس يضرب بإسم بوت
+        const to = this.get(m.to);
+        if (!to || to.id === from) return;
+        const out = { t: 'h', f: from, to: to.id, d: m.d, w: String(m.w || '').slice(0, 24) };
+        if (to.bot) this.sendTo(this.runner, out); // ضرر على بوت: المشغّل بيطبّقه
+        else this.sendTo(to.id, out);
+        break;
+      }
+      case 'k': {
+        const v = id === this.runner && this.get(m.v) && this.get(m.v).bot ? m.v : id; // المشغّل بس يبلّغ بموت بوت
+        if (!this.get(v).bot && !this.latest.has(v)) return; // لاعب مش حي عند السيرفر (مات خلاص أو لسه ما بعتش حالة): تجاهل، يمنع تكرار القتلة
+        this.scoreK({ v, b: Number.isFinite(m.b) ? m.b : -1, w: String(m.w || 'رشاش').slice(0, 24) });
+        break;
+      }
+      case 'tr':
+      case 'bm':
+        if (this.pend.length < 300) this.pend.push(Object.assign({}, m, { f: id }));
+        break;
     }
   }
-}
 
-function safe(ws, o) {
-  try {
-    ws && ws.send(JSON.stringify(o));
-  } catch (e) {}
+  join(id, m) {
+    if (this.get(id)) return;
+    const p = { id, name: this.uniqueName(m.name), team: this.pickTeam() };
+    const first = this.status === 'idle';
+    if (first) {
+      this.pl = this.withBots([p]); // أول لاعب: الباقي بوتات
+      this.runner = id;
+      this.ensureTimer();
+    } else {
+      this.removeBot(p.team); // اللاعب الحقيقي بيدخل مكان بوت من فريقه
+      this.sendAll({ t: 'pj', f: 0, p }, id);
+      this.pl.push(p);
+      if (this.runner === 0 || !this.peers.has(this.runner)) this.runner = id;
+    }
+    this.sendTo(id, { t: 'lobby', players: this.humans().map((x) => ({ id: x.id, name: x.name, team: x.team })), you: id });
+    if (first) return this.startRound();
+    if (this.status === 'play') {
+      this.sendTo(id, this.goMsg(id));
+      if (this.ctf) this.sendTo(id, { t: 'fs', f: 0, fl: this.FL.map((f) => ({ c: f.c, h: f.home, x: f.x, z: f.z })), cp: this.cap });
+    } // لو الجولة خلصت: هيدخل مع «go» الجولة الجاية
+  }
+
+  drop(id, ws) {
+    if (this.peers.get(id) !== ws) return;
+    this.peers.delete(id);
+    const i = this.pl.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    const tm = this.pl[i].team;
+    if (this.ctf) this.flagDropFor(id);
+    this.latest.delete(id);
+    this.pl.splice(i, 1);
+    if (!this.humans().length) return this.wipe(); // آخر لاعب خرج: السيرفر يتفضّى
+    this.sendAll({ t: 'left', f: 0, v: id });
+    if (this.runner === id) {
+      this.runner = this.humans()[0].id;
+      this.sendTo(this.runner, { t: 'br', f: 0 });
+    }
+    if (this.pl.filter((p) => p.team === tm).length < TEAM_SIZE) {
+      const b = this.addBot(tm); // بوت بدل اللي خرج
+      if (b) this.sendAll({ t: 'pj', f: 0, p: { id: b.id, name: b.name, team: b.team, bot: 1 } });
+    }
+  }
+
+  // ---------- الجولة ----------
+  startRound() {
+    this.sc = [0, 0];
+    this.cap = [0, 0];
+    this.mt = MATCH_TIME;
+    this.latest.clear();
+    this.pend = [];
+    this.initFlags();
+    this.status = 'play';
+    for (const p of this.humans()) this.sendTo(p.id, this.goMsg(p.id));
+  }
+  finish() {
+    if (this.status !== 'play') return;
+    this.status = 'over';
+    this.overAt = this.t + NEXT_ROUND;
+    this.sendAll({ t: 'end', f: 0, sc: this.sc.slice(), cp: this.cap.slice() });
+  }
+  scoreK(m) {
+    const v = this.get(m.v);
+    if (!v || this.status !== 'play') return;
+    const b = m.b >= 0 && m.b !== m.v ? this.get(m.b) : null;
+    if (this.ctf) this.flagDropFor(m.v);
+    this.sc[b ? b.team : 1 - v.team]++;
+    this.latest.delete(m.v);
+    this.sendAll({ t: 'kd', f: 0, v: m.v, b: b ? b.id : -1, w: m.w, sc: this.sc.slice(), mt: this.mt });
+  }
+
+  // ---------- الحلقة ----------
+  ensureTimer() {
+    if (this.timer || this.noTimer || typeof setInterval !== 'function') return;
+    this.last = Date.now();
+    this.timer = setInterval(() => {
+      const now = Date.now();
+      const dt = Math.min(0.5, (now - this.last) / 1000);
+      this.last = now;
+      try {
+        this.tick(dt);
+      } catch (e) {}
+    }, TICK_MS);
+  }
+  tick(dt) {
+    this.t += dt;
+    if (this.status === 'over') {
+      if (this.t >= this.overAt && this.humans().length) this.startRound();
+      return;
+    }
+    if (this.status !== 'play') return;
+    this.mt -= dt;
+    if (this.ctf) this.flagTick(dt);
+    const all = [...this.latest.values()];
+    const sc = this.sc,
+      cp = this.cap,
+      mt = Math.round(this.mt * 10) / 10;
+    for (const p of this.humans())
+      this.sendTo(p.id, {
+        t: 'S',
+        f: 0,
+        a: all.filter((s) => s[0] !== p.id && !(p.id === this.runner && s[0] >= BOT_BASE)), // المشغّل عنده البوتات بنفسه
+        e: this.pend.filter((e) => e.f !== p.id),
+        sc,
+        cp,
+        mt,
+      });
+    this.pend = [];
+    if ((this.ctf ? cp[0] >= CAP_WIN || cp[1] >= CAP_WIN : sc[0] >= WIN_SCORE || sc[1] >= WIN_SCORE) || this.mt <= 0) this.finish();
+  }
+
+  // ---------- وضع العلم (نفس منطق net.js القديم) ----------
+  base(t) {
+    const b = BASES[this.map][t ? 'e' : 'a'];
+    return { x: b[0], z: b[1] };
+  }
+  initFlags() {
+    this.FL.forEach((f, t) => {
+      const b = this.base(t);
+      f.c = -1;
+      f.home = true;
+      f.x = b.x;
+      f.z = b.z;
+      f.rt = 0;
+    });
+  }
+  fpos(id) {
+    const s = this.latest.get(id);
+    return s ? { x: s[1], z: s[2] } : null;
+  }
+  feOut(o) {
+    this.sendAll(Object.assign({ t: 'fe', f: 0, cp: this.cap.slice() }, o));
+  }
+  flagPick(ft, id) {
+    const f = this.FL[ft];
+    f.c = id;
+    f.home = false;
+    this.feOut({ ev: 'pick', ft, by: id, x: f.x, z: f.z });
+  }
+  flagDrop(ft, x, z) {
+    const f = this.FL[ft];
+    f.c = -1;
+    f.home = false;
+    f.x = x;
+    f.z = z;
+    f.rt = 15;
+    this.feOut({ ev: 'drop', ft, x, z });
+  }
+  flagReturn(ft) {
+    const f = this.FL[ft],
+      b = this.base(ft);
+    f.c = -1;
+    f.home = true;
+    f.x = b.x;
+    f.z = b.z;
+    this.feOut({ ev: 'ret', ft, x: b.x, z: b.z });
+  }
+  flagCap(team, id) {
+    const ft = 1 - team,
+      f = this.FL[ft],
+      b = this.base(ft);
+    this.cap[team]++;
+    f.c = -1;
+    f.home = true;
+    f.x = b.x;
+    f.z = b.z;
+    this.feOut({ ev: 'cap', ft, team, by: id, x: b.x, z: b.z });
+  }
+  flagDropFor(id) {
+    this.FL.forEach((f, ft) => {
+      if (f.c === id) this.flagDrop(ft, f.x, f.z);
+    });
+  }
+  flagTick(dt) {
+    const near = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) < r;
+    for (const ft of [0, 1]) {
+      const f = this.FL[ft];
+      if (f.c >= 0) {
+        const p = this.fpos(f.c);
+        if (p) {
+          f.x = p.x;
+          f.z = p.z;
+        } else this.flagDrop(ft, f.x, f.z);
+      } else if (!f.home) {
+        f.rt -= dt;
+        if (f.rt <= 0) this.flagReturn(ft);
+      }
+    }
+    for (const q of this.pl) {
+      const p = this.fpos(q.id);
+      if (!p) continue;
+      const own = this.FL[q.team],
+        enemy = this.FL[1 - q.team];
+      if (!own.home && own.c < 0 && near(p, own, 2.2)) this.flagReturn(q.team); // رجّع علمك الواقع
+      if (enemy.c < 0 && near(p, enemy, 2.2)) this.flagPick(1 - q.team, q.id); // خد علم العدو
+      if (enemy.c === q.id && own.home && near(p, this.base(q.team), 2.6)) this.flagCap(q.team, q.id); // استولى
+    }
+  }
 }
