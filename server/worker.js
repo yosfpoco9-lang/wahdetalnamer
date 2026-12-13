@@ -64,6 +64,7 @@ const CAP_WIN = 3; // استيلاءات وضع العلم
 const MATCH_TIME = 600; // ثواني
 const TICK_MS = 83; // ~12 مرة في الثانية
 const NEXT_ROUND = 10.5; // ثواني بين نهاية الجولة وبداية اللي بعدها
+const LOBBY_WAIT = 30; // ثواني الانتظار في الردهة لما يبقى فيها لاعبين اتنين أو أكتر، وبعدها بيدخلوا المباراة تلقائي
 const BASES = {
   // قاعدة الفريق 0 (a) والفريق 1 (e) لكل خريطة — لازم تطابق MPS في الكلاينت
   airport: { a: [-128, -8], e: [128, -8] },
@@ -78,11 +79,13 @@ export class Match {
     this.map = 'airport';
     this.mode = 'tdm';
     this.noTimer = false; // للاختبارات
+    this.peers = new Map(); // id -> WebSocket (كل المتصلين: اللي في المباراة واللي في الردهة)
+    this.wait = new Map(); // id -> {id,name,team}: لاعبين في الردهة لسه ما دخلوش المباراة
+    this.cd = -1; // عدّاد الردهة (ثواني)، -1 = مش شغّال
     this.wipe();
   }
 
   wipe() {
-    this.peers = new Map(); // id -> WebSocket (اللاعبين الحقيقيين)
     this.pl = []; // القايمة: [{id,name,team,bot?}] (اللاعبين + البوتات)
     this.runner = 0; // مشغّل البوتات
     this.status = 'idle'; // idle | play | over
@@ -102,6 +105,9 @@ export class Match {
   humans() {
     return this.pl.filter((p) => !p.bot);
   }
+  everyone() {
+    return [...this.humans(), ...this.wait.values()]; // اللي في المباراة + اللي في الردهة
+  }
   get(id) {
     return this.pl.find((p) => p.id === id);
   }
@@ -111,7 +117,7 @@ export class Match {
 
   async fetch(req) {
     if (typeof req === 'string' || req.headers.get('Upgrade') !== 'websocket') {
-      return new Response(JSON.stringify({ c: this.humans().length }), { headers: { 'content-type': 'application/json' } });
+      return new Response(JSON.stringify({ c: this.humans().length + this.wait.size }), { headers: { 'content-type': 'application/json' } });
     }
     const pm = new URL(req.url).pathname.match(/^\/play\/(airport|hangar|port|desert)\/(tdm|ctf)\//);
     if (pm && this.status === 'idle') {
@@ -185,11 +191,11 @@ export class Match {
     if (n === 'أنت') n = 'لاعب';
     let u = n,
       i = 2;
-    while (this.pl.some((p) => p.name === u)) u = n.slice(0, 12) + ' ' + i++;
+    while (this.pl.some((p) => p.name === u) || [...this.wait.values()].some((p) => p.name === u)) u = n.slice(0, 12) + ' ' + i++;
     return u;
   }
   pickTeam() {
-    const h = this.humans();
+    const h = this.everyone();
     const a = h.filter((p) => p.team === 0).length,
       b = h.filter((p) => p.team === 1).length;
     return a < b ? 0 : b < a ? 1 : Math.random() < 0.5 ? 0 : 1;
@@ -235,6 +241,7 @@ export class Match {
     }
     if (!m || typeof m.t !== 'string') return;
     if (m.t === 'join') return this.join(id, m);
+    if (m.t === 'start') return this.enter([id]); // زرار «ابدأ» في الردهة: اللاعب ده بس بيدخل
     const me = this.get(id);
     if (!me) return; // لسه ما دخلش
     switch (m.t) {
@@ -277,38 +284,75 @@ export class Match {
     }
   }
 
+  // اللاعب الجديد بيدخل الردهة الأول (الزرار ظاهر دايمًا). بيدخل المباراة لما يدوس «ابدأ» أو لما الـ30 ثانية تخلص.
   join(id, m) {
-    if (this.get(id)) return;
-    const p = { id, name: this.uniqueName(m.name), team: this.pickTeam() };
-    const first = this.status === 'idle';
-    if (first) {
-      this.pl = this.withBots([p]); // أول لاعب: الباقي بوتات
-      this.runner = id;
+    if (this.get(id) || this.wait.has(id)) return;
+    this.wait.set(id, { id, name: this.uniqueName(m.name), team: this.pickTeam() });
+    this.ensureTimer();
+    this.lobbyUpdate();
+  }
+
+  // بيبعت لكل واحد في الردهة القايمة والعدّاد وهل في مباراة شغالة (live: الزرار يبقى «دخول» بدل «ابدأ»).
+  // العدّاد (30 ثانية) بيشتغل لما يبقى في الردهة لاعبين اتنين أو أكتر، أو لما تكون في مباراة شغالة وفي حد مستني.
+  // لو واحد داس وفضل غيره، العدّاد بيكمّل للباقيين من غير ما يتصفّر.
+  lobbyUpdate() {
+    const live = this.status !== 'idle';
+    if (this.wait.size >= 2 || (live && this.wait.size >= 1)) {
+      if (this.cd < 0) this.cd = LOBBY_WAIT;
+    } else this.cd = -1;
+    const players = this.everyone().map((x) => ({ id: x.id, name: x.name, team: x.team }));
+    const cd = this.cd < 0 ? -1 : Math.round(this.cd * 10) / 10;
+    for (const id of this.wait.keys()) this.sendTo(id, { t: 'lobby', players, you: id, cd, live: live ? 1 : 0 });
+  }
+
+  // دخول لاعبين من الردهة للمباراة. لو مفيش مباراة شغالة بتبدأ والباقي بوتات، ولو شغالة بيدخلوا مكان بوتات من فرقهم.
+  enter(ids) {
+    const list = ids.map((i) => this.wait.get(i)).filter(Boolean);
+    if (!list.length) return;
+    for (const p of list) this.wait.delete(p.id);
+    if (this.status === 'idle') {
+      this.pl = this.withBots(list); // أول اللاعبين: الباقي بوتات
+      this.runner = list[0].id;
       this.ensureTimer();
-    } else {
-      this.removeBot(p.team); // اللاعب الحقيقي بيدخل مكان بوت من فريقه
-      this.sendAll({ t: 'pj', f: 0, p }, id);
-      this.pl.push(p);
-      if (this.runner === 0 || !this.peers.has(this.runner)) this.runner = id;
+      this.startRound();
+      return this.lobbyUpdate(); // بعد بدء المباراة: اللي لسه في الردهة الزرار عندهم بقى «دخول» والعدّاد شغّال
     }
-    this.sendTo(id, { t: 'lobby', players: this.humans().map((x) => ({ id: x.id, name: x.name, team: x.team })), you: id });
-    if (first) return this.startRound();
-    if (this.status === 'play') {
-      this.sendTo(id, this.goMsg(id));
-      if (this.ctf) this.sendTo(id, { t: 'fs', f: 0, fl: this.FL.map((f) => ({ c: f.c, h: f.home, x: f.x, z: f.z })), cp: this.cap });
-    } // لو الجولة خلصت: هيدخل مع «go» الجولة الجاية
+    for (const p of list) {
+      this.removeBot(p.team); // اللاعب الحقيقي بيدخل مكان بوت من فريقه
+      this.sendAll({ t: 'pj', f: 0, p }, p.id);
+      this.pl.push(p);
+      if (this.runner === 0 || !this.peers.has(this.runner)) this.runner = p.id;
+      if (this.status === 'play') {
+        this.sendTo(p.id, this.goMsg(p.id));
+        if (this.ctf) this.sendTo(p.id, { t: 'fs', f: 0, fl: this.FL.map((f) => ({ c: f.c, h: f.home, x: f.x, z: f.z })), cp: this.cap });
+      } // لو الجولة خلصت: هيدخل مع «go» الجولة الجاية
+    }
+    this.lobbyUpdate();
   }
 
   drop(id, ws) {
     if (this.peers.get(id) !== ws) return;
     this.peers.delete(id);
+    if (this.wait.delete(id)) {
+      // كان في الردهة: نحدّث الباقيين ولو السيرفر فضي نقفله
+      this.lobbyUpdate();
+      if (!this.wait.size && !this.humans().length) this.wipe();
+      return;
+    }
     const i = this.pl.findIndex((p) => p.id === id);
     if (i < 0) return;
     const tm = this.pl[i].team;
     if (this.ctf) this.flagDropFor(id);
     this.latest.delete(id);
     this.pl.splice(i, 1);
-    if (!this.humans().length) return this.wipe(); // آخر لاعب خرج: السيرفر يتفضّى
+    if (!this.humans().length) {
+      this.wipe(); // آخر لاعب في المباراة خرج: المباراة تتفضّى، واللي في الردهة يفضلوا مستنيين
+      if (this.wait.size) {
+        this.ensureTimer();
+        this.lobbyUpdate();
+      }
+      return;
+    }
     this.sendAll({ t: 'left', f: 0, v: id });
     if (this.runner === id) {
       this.runner = this.humans()[0].id;
@@ -318,6 +362,7 @@ export class Match {
       const b = this.addBot(tm); // بوت بدل اللي خرج
       if (b) this.sendAll({ t: 'pj', f: 0, p: { id: b.id, name: b.name, team: b.team, bot: 1 } });
     }
+    this.lobbyUpdate();
   }
 
   // ---------- الجولة ----------
@@ -362,8 +407,18 @@ export class Match {
   }
   tick(dt) {
     this.t += dt;
+    if (this.cd >= 0) {
+      this.cd -= dt;
+      if (this.cd <= 0) {
+        this.cd = -1;
+        this.enter([...this.wait.keys()]); // الـ30 ثانية خلصت: كل اللي في الردهة يدخلوا
+      }
+    }
     if (this.status === 'over') {
-      if (this.t >= this.overAt && this.humans().length) this.startRound();
+      if (this.t >= this.overAt && this.humans().length) {
+        this.startRound();
+        if (this.wait.size) this.enter([...this.wait.keys()]); // الجولة الجديدة بدأت: اللي مستنيين في الردهة يدخلوا معاها
+      }
       return;
     }
     if (this.status !== 'play') return;
