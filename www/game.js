@@ -2995,7 +2995,8 @@ function shoot() {
   window.MED && MED.shot();
   cd = X.rate;
   window.SFX && SFX.shot(w);
-  if ((w < 5 || w > 7) && w != 8) casing();
+  WD[w] && WD[w].shot && WD[w].shot();
+  if ((w < 5 || w > 7) && w != 8 && w != 1) casing(); // القناصة: الظرف بيطلع مع شدّ الترباس (weapons/sniper.js)
   kick = (w == 1 || w == 3 || w == 5 ? 0.4 : w == 8 ? 0.38 : w == 6 ? 0.25 : 0.12) * (X.kk || 1);
   flT = 0.05;
   fl.visible = true;
@@ -3475,7 +3476,25 @@ function update(dt) {
   marks();
   $('cx').style.visibility = zoom || (vm && vm.mode == 'drive') ? 'hidden' : 'visible';
   kick *= Math.pow(0.001, dt);
-  gun.position.z = -0.55 + kick * 0.3;
+  // حركة السلاح: لو السلاح ليه anim في ملفه (weapons/*.js) بيتحكم في الوضع كله، وإلا الحركة العامة
+  if (WD[w] && WD[w].anim)
+    WD[w].anim(GM[w], {
+      dt,
+      now: performance.now(),
+      gun,
+      p: rl > 0 ? Math.max(0, Math.min(1, 1 - rl / W[w].rl)) : -1,
+      ammo: ammo[w],
+      mv: Math.min(m, 1),
+      sw: Math.max(0, swT) / 0.28,
+      yaw,
+      pitch,
+      rate: W[w].rate,
+      casing,
+    });
+  else {
+    gun.rotation.y = 0;
+    gun.position.z = -0.55 + kick * 0.3;
+  }
   KN.update(dt);
   if (flT > 0) {
     flT -= dt;

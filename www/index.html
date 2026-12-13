@@ -104,7 +104,15 @@
         </div>
       </div>
 
-      <div class="tu-weapon-grid" id="weapon-grid">
+      <div class="tu-cats" id="weapon-cats">
+        <button type="button" class="tu-cat active" data-cat="guns">أسلحة عادية <span class="tu-cat-n"></span></button>
+        <button type="button" class="tu-cat" data-cat="pistols">مسدسات <span class="tu-cat-n"></span></button>
+        <button type="button" class="tu-cat" data-cat="knives">سكاكين <span class="tu-cat-n"></span></button>
+        <button type="button" class="tu-cat" data-cat="grenades">قنابل <span class="tu-cat-n"></span></button>
+      </div>
+
+      <div class="tu-cat-wrap" id="weapon-grid">
+      <div class="tu-weapon-grid tu-cat-sec active" data-cat="guns">
         <button type="button" class="tu-weapon-card selected" data-weapon="rifle">
           <span class="tu-weapon-slot">أساسي</span>
           <div class="tu-weapon-name">الرشاش</div>
@@ -116,12 +124,6 @@
           <div class="tu-weapon-name">القناصة</div>
           <div class="tu-weapon-role">منظار تقريب • ضرر عالٍ</div>
           <div class="tu-stat"><span style="width: 95%"></span></div>
-        </button>
-        <button type="button" class="tu-weapon-card" data-weapon="pistol">
-          <span class="tu-weapon-slot"></span>
-          <div class="tu-weapon-name">المسدس</div>
-          <div class="tu-weapon-role">خفيف • تعمير سريع</div>
-          <div class="tu-stat"><span style="width: 45%"></span></div>
         </button>
         <button type="button" class="tu-weapon-card" data-weapon="shotgun">
           <span class="tu-weapon-slot"></span>
@@ -153,12 +155,37 @@
           <div class="tu-weapon-role">بيسحب الأعداء لنقطة • وبعدين ينفجر</div>
           <div class="tu-stat"><span style="width: 92%"></span></div>
         </button>
+      </div>
+      <div class="tu-weapon-grid tu-cat-sec" data-cat="pistols">
+        <button type="button" class="tu-weapon-card" data-weapon="pistol">
+          <span class="tu-weapon-slot"></span>
+          <div class="tu-weapon-name">المسدس</div>
+          <div class="tu-weapon-role">خفيف • تعمير سريع</div>
+          <div class="tu-stat"><span style="width: 45%"></span></div>
+        </button>
         <button type="button" class="tu-weapon-card" data-weapon="revolver">
           <span class="tu-weapon-slot"></span>
           <div class="tu-weapon-name">ريفولفر ماغنوم .357</div>
           <div class="tu-weapon-role">6 طلقات • ضرر عالي • رأس قاتلة</div>
           <div class="tu-stat"><span style="width: 90%"></span></div>
         </button>
+      </div>
+      <div class="tu-weapon-grid tu-cat-sec" data-cat="knives">
+        <div class="tu-weapon-card tu-info" data-x="knife">
+          <span class="tu-weapon-slot">معاك دايمًا</span>
+          <div class="tu-weapon-name">السكينة</div>
+          <div class="tu-weapon-role">ضربة قريبة • زرار 🔪 أو حرف F</div>
+          <div class="tu-stat"><span style="width: 60%"></span></div>
+        </div>
+      </div>
+      <div class="tu-weapon-grid tu-cat-sec" data-cat="grenades">
+        <div class="tu-weapon-card tu-info" data-x="grenade">
+          <span class="tu-weapon-slot">معاك دايمًا</span>
+          <div class="tu-weapon-name">القنبلة اليدوية</div>
+          <div class="tu-weapon-role">إمساك = تصويب • إفلات = رمي • انفجار جماعي</div>
+          <div class="tu-stat"><span style="width: 80%"></span></div>
+        </div>
+      </div>
       </div>
     </section>
   </main>

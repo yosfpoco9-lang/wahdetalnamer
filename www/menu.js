@@ -2,7 +2,7 @@ let selectedMode = 'tdm';
 let selectedWeapons = ['rifle', 'sniper'];
 
 const modeButtons = document.querySelectorAll('.tu-mode-btn:not(.tu-mapb)');
-const weaponCards = document.querySelectorAll('.tu-weapon-card');
+const weaponCards = document.querySelectorAll('.tu-weapon-card[data-weapon]');
 const countBadge = document.getElementById('weapon-count-badge');
 
 function refreshWeaponUI() {
@@ -24,6 +24,11 @@ function refreshWeaponUI() {
   });
 
   countBadge.textContent = `تم اختيار ${selectedWeapons.length} / 2`;
+  // عدّاد الأسلحة المختارة على كل قسم
+  document.querySelectorAll('.tu-cat').forEach((t) => {
+    const n = document.querySelectorAll('.tu-cat-sec[data-cat="' + t.dataset.cat + '"] .tu-weapon-card.selected').length;
+    t.querySelector('.tu-cat-n').textContent = n ? n : '';
+  });
 }
 
 modeButtons.forEach((btn) => {
@@ -48,6 +53,14 @@ weaponCards.forEach((card) => {
       selectedWeapons[1] = key;
     }
     refreshWeaponUI();
+  });
+});
+
+// تبويبات أقسام الأسلحة
+document.querySelectorAll('.tu-cat').forEach((t) => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tu-cat').forEach((x) => x.classList.toggle('active', x === t));
+    document.querySelectorAll('.tu-cat-sec').forEach((s) => s.classList.toggle('active', s.dataset.cat === t.dataset.cat));
   });
 });
 

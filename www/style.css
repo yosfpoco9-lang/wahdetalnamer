@@ -3145,3 +3145,82 @@ body.fj.lh #js {
 #medt.r-t i {
   font-size: 22px;
 }
+
+/* ===== أقسام قايمة الأسلحة (أسلحة عادية · مسدسات · سكاكين · قنابل) ===== */
+.tu-cats {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tu-cat {
+  flex: 1;
+  font-family: inherit;
+  font-size: clamp(11px, 1.5vw, 13px);
+  font-weight: 800;
+  color: var(--tu-text);
+  background: var(--tu-card);
+  border: 1px solid var(--tu-border);
+  border-bottom: 3px solid transparent;
+  padding: 6px 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
+}
+.tu-cat:active {
+  transform: scale(0.97);
+}
+.tu-cat.active {
+  background: rgba(226, 167, 46, 0.16);
+  border-color: var(--tu-amber);
+  border-bottom: 3px solid var(--tu-amber);
+}
+.tu-cat-n {
+  display: inline-block;
+  min-width: 15px;
+  padding: 0 4px;
+  margin-right: 3px;
+  font-size: 10px;
+  color: #111;
+  background: var(--tu-amber);
+  border-radius: 8px;
+}
+.tu-cat-n:empty {
+  display: none;
+}
+.tu-cat-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tu-cat-sec {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: none;
+  grid-auto-rows: minmax(64px, auto);
+  align-content: start;
+  overflow-y: auto;
+}
+.tu-cat-sec.active {
+  display: grid;
+}
+.tu-weapon-card.tu-info {
+  cursor: default;
+  border-color: rgba(226, 167, 46, 0.5);
+}
+.tu-weapon-card.tu-info .tu-weapon-slot {
+  background: var(--tu-olive);
+}
+.tu-weapon-card.tu-info:active {
+  transform: none;
+}
+.tu-weapon-card[data-x="knife"]::before {
+  content: "\1F52A";
+}
+.tu-weapon-card[data-x="grenade"]::before {
+  content: "\1F4A3";
+}
+.tu-weapon-card[data-weapon="revolver"]::before {
+  content: "\1F52B";
+}
