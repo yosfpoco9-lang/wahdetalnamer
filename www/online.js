@@ -1,9 +1,8 @@
-// ناقل الأونلاين: نفس واجهة LanPlugin (startHost/connect/send/kick/addListener) لكن عبر WebSocket لريلاي.
-// المضيف لسه هو المرجع؛ الريلاي بيوصّل الرسائل بس. بيشتغل في المتصفح والتطبيق.
+// ناقل الأونلاين: WebSocket لسيرفر المباراة (Cloudflare Worker + Durable Object، الكلاس Match). نفس واجهة LanPlugin بالقدر اللي lan.js محتاجه.
+// السيرفر هو المضيف: كل اللاعبين عملاء. رسائل اللعبة جاية ملفوفة {t:"msg", d} وبتتفك هنا وبتوصل لـlan.js كنص.
 (function () {
   const L = {};
-  let ws = null,
-    role = null;
+  let ws = null;
   const fire = (n, d) =>
     (L[n] || []).forEach((f) => {
       try {
@@ -21,9 +20,8 @@
           }
         })(),
     ).replace(/\/+$/, '');
-  const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const newCode = () => Array.from({ length: 5 }, () => CHARS[Math.floor(Math.random() * CHARS.length)]).join('');
 
+  // بيفتح اتصال ويستنى «hello» من السيرفر (أو «err»: full)
   function open(path) {
     return new Promise((resolve, reject) => {
       const b = base();
@@ -57,24 +55,16 @@
             clearTimeout(timer);
             return reject(new Error(m.why));
           }
-          if (m.t === 'hosted' || m.t === 'hello') {
+          if (m.t === 'hello') {
             done = true;
             clearTimeout(timer);
             ws = sock;
-            role = m.t === 'hosted' ? 'host' : 'client';
-            resolve({ role });
+            resolve({ role: 'client' });
           }
+          return;
         }
-        if (!done || sock !== ws) return;
-        if (m.t === 'conn') fire('conn', { id: m.id });
-        else if (m.t === 'msg') fire('msg', { id: m.id === undefined ? 0 : m.id, data: m.d });
-        else if (m.t === 'drop') fire('drop', { id: m.id });
-        else if (m.t === 'closed') {
-          const r = role;
-          ws = null;
-          role = null;
-          if (r) fire('link', { state: 'closed' });
-        }
+        if (sock !== ws) return;
+        if (m.t === 'msg') fire('msg', { id: 0, data: m.d });
       };
       sock.onerror = () => {
         if (!done) {
@@ -92,7 +82,7 @@
         }
         if (sock === ws) {
           ws = null;
-          if (role === 'client') fire('link', { state: 'closed' });
+          fire('link', { state: 'closed' });
         }
       };
     });
@@ -100,25 +90,8 @@
 
   window.OnlineNet = {
     configured: () => !!base(),
-    code: '',
     addListener(n, f) {
       (L[n] = L[n] || []).push(f);
-    },
-    async startHost() {
-      for (let i = 0; i < 6; i++) {
-        const c = newCode();
-        try {
-          await open('/room/' + c + '/host');
-          this.code = c;
-          return { code: c };
-        } catch (e) {
-          if (e.message !== 'taken') throw e;
-        }
-      }
-      throw new Error('taken');
-    },
-    async connect(o) {
-      await open('/room/' + String(o.code).toUpperCase() + '/join');
     },
     SHARDS: 2,
     // قايمة السيرفرات: servers:[{m:خريطة, d:نوع, n:رقم, c:عدد اللاعبين}] و max
@@ -127,7 +100,7 @@
       if (!r.ok) throw new Error('net');
       return r.json();
     },
-    // الدخول لسيرفر معيّن (خريطة + نوع tdm/ctf + رقم). بترجّع {role}: أول واحد مضيف
+    // الدخول لسيرفر معيّن (خريطة + نوع tdm/ctf + رقم). بيرجّع {role:'client'}، وبعدها لازم تبعت {t:'join', name}
     join(map, mode, n) {
       return open('/play/' + map + '/' + mode + '/' + n);
     },
@@ -144,33 +117,16 @@
       }
       throw last;
     },
-    // المضيف: {id} لعميل واحد أو بدون id للكل. العميل: للمضيف
     send(o) {
-      if (!ws || ws.readyState !== 1) return;
-      if (role === 'host') ws.send(JSON.stringify({ to: o.id === undefined ? '*' : o.id, d: o.data, x: o.except }));
-      else ws.send(o.data);
-    },
-    broadcast(o) {
-      if (ws && ws.readyState === 1 && role === 'host') ws.send(JSON.stringify({ to: '*', d: o.data, x: o.except }));
-    },
-    kick(o) {
-      if (ws && role === 'host') ws.send(JSON.stringify({ t: 'kick', id: o.id }));
-    },
-    setInfo() {},
-    stopHost() {
-      this.disconnect();
+      if (ws && ws.readyState === 1) ws.send(o.data);
     },
     disconnect() {
       const s = ws;
       ws = null;
-      role = null;
-      this.code = '';
       if (s)
         try {
           s.close();
         } catch (e) {}
     },
-    startScan() {},
-    stopScan() {},
   };
 })();

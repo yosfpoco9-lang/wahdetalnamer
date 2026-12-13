@@ -12,7 +12,6 @@
   const Online = window.OnlineNet || null; // ناقل الإنترنت (online.js)
   let Lan = LanBase; // الناقل الحالي: واي فاي محلي أو أونلاين
   let mode = 'lan'; // 'lan' | 'online'
-  let code = ''; // كود الغرفة (أونلاين)
 
   let role = null; // 'host' | 'client' | null
   let me = { id: 0, name: '' };
@@ -117,7 +116,7 @@
     });
     $('lan-title').textContent =
       (role === 'host' ? 'غرفتك — في انتظار اللاعبين' : 'داخل الغرفة') +
-      (mode === 'online' && code ? ' — الكود: ' + code : '');
+      '';
     $('lan-total').textContent = players.length + ' / ' + MAX;
     $('lan-shuffle').style.display = role === 'host' ? '' : 'none';
     const st = $('lan-start');
@@ -152,10 +151,9 @@
     me = { id: 0, name: getName() };
     players = [{ id: 0, name: me.name, team: pickTeam() }];
     try {
-      const r = await Lan.startHost({ info: JSON.stringify({ n: me.name, c: 1, m: MAX }) });
-      code = (r && r.code) || '';
+      await Lan.startHost({ info: JSON.stringify({ n: me.name, c: 1, m: MAX }) });
     } catch (e) {
-      toast(mode === 'online' ? 'تعذّر إنشاء الغرفة، تأكد من الإنترنت' : 'تعذّر إنشاء الغرفة، تأكد من اتصال الواي فاي');
+      toast('تعذّر إنشاء الغرفة، تأكد من اتصال الواي فاي');
       return;
     }
     role = 'host';
@@ -270,9 +268,8 @@
     joining = true;
     me = { id: -1, name: getName() };
     stopSrv();
-    let r;
     try {
-      r = await Online.join(map, mode, n);
+      await Online.join(map, mode, n);
     } catch (e) {
       joining = false;
       toast(e && e.message === 'full' ? 'السيرفر ممتلئ' : 'تعذّر الاتصال، تأكد من الإنترنت');
@@ -282,25 +279,16 @@
     joining = false;
     lastSrv = { map, mode, n };
     if (typeof selectedMap !== 'undefined') selectedMap = map;
-    if (typeof selectedMode !== 'undefined') selectedMode = mode; // المضيف بيبدأ على الخريطة دي، واللاعبين بياخدوها منه
-    role = r.role;
-    if (role === 'host') {
-      me = { id: 0, name: me.name };
-      players = [{ id: 0, name: me.name, team: pickTeam() }];
-      show('lan-room');
-      renderRoom();
-      if (window.NT) NT.hostGo(); // المضيف بيبدأ على طول، والباقي بيدخلوا أثناء المباراة
-    } else {
-      players = [];
-      show('lan-room');
-      renderRoom();
-      Online.send({ data: JSON.stringify({ t: 'join', name: me.name }) });
-    }
+    if (typeof selectedMode !== 'undefined') selectedMode = mode; // السيرفر بيبعت الخريطة والنوع في «go»
+    role = 'client'; // السيرفر هو المضيف: كل اللاعبين عملاء. السيرفر بيرد بـ«lobby» وبعدها «go»
+    players = [];
+    show('lan-room');
+    renderRoom();
+    Online.send({ data: JSON.stringify({ t: 'join', name: me.name }) });
   }
   function setMode(m) {
     mode = m;
     Lan = m === 'online' ? Online : LanBase;
-    code = '';
     const on = m === 'online';
     $('lan-open-title').textContent = on ? '🌐 أونلاين' : '📶 واي فاي محلي';
     $('lan-note').textContent = on
@@ -308,7 +296,7 @@
       : LanBase
         ? 'كل الأجهزة لازم تكون على نفس شبكة الواي فاي (أو هوت سبوت أحدهم).'
         : 'هذه الميزة تعمل داخل تطبيق الأندرويد فقط، ولا تعمل في المتصفح.';
-    $('lan-create').disabled = $('lan-find').disabled = !Lan;
+    $('lan-create').disabled = $('lan-find').disabled = !Lan || on;
     if (on) showSrv();
     else {
       stopSrv();
@@ -341,7 +329,7 @@
     if (!m) return;
     if (role === 'host' && m.t === 'join') {
       if (players.some((p) => p.id === e.id)) return;
-      if (busy && mode !== 'online') {
+      if (busy) {
         sendHost(e.id, { t: 'busy' });
         Lan.kick({ id: e.id });
         return;
@@ -354,7 +342,6 @@
       const np = { id: e.id, name: uniqueName(m.name), team: pickTeam() };
       players.push(np);
       pushLobby();
-      if (mode === 'online' && window.NT && NT.on) NT.lateJoin(np); // دخول أثناء المباراة
     } else if (role === 'client' && m.t === 'lobby') {
       players = m.players || [];
       me.id = m.you;
@@ -395,8 +382,8 @@
   }
   function onLink(e) {
     if (e.state === 'closed' && role) {
-      const again = mode === 'online' && role === 'client';
-      leave(again ? 'المضيف خرج، بندخل السيرفر من جديد…' : 'انقطع الاتصال');
+      const again = mode === 'online' && role === 'client'; // الأونلاين: لو الاتصال اتقطع بنحاول ندخل تاني
+      leave(again ? 'انقطع الاتصال بالسيرفر، بندخل من جديد…' : 'انقطع الاتصال');
       if (again && lastSrv) {
         clearTimeout(quickT);
         quickT = setTimeout(() => joinServer(lastSrv.map, lastSrv.mode, lastSrv.n), 1200);

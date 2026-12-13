@@ -1,11 +1,17 @@
-// اللعب الجماعي على الواي فاي (مواجهة فرق بين لاعبين حقيقيين، بدون بوتات).
+// اللعب الجماعي (واي فاي وأونلاين). الواي فاي: لاعبين حقيقيين بس والمضيف هو اللاعب. الأونلاين: السيرفر هو المضيف، وكل فريق TEAM_SIZE والمكان الفاضي بيتملي ببوتات.
 // بيتحمّل بعد game.js وlan.js. lan.js هو الناقل (TCP) والردهة، وهنا منطق المباراة نفسه.
 //
 // التصميم:
-//  - كل لاعب بيحرّك نفسه محليًا وبيبعت حالته (مكان/اتجاه/حركة) للمضيف ~12 مرة في الثانية.
-//  - المضيف بيجمّع حالات الكل في رسالة واحدة لكل لاعب (علشان ما نضغطش جسر الأندرويد).
+//  - كل لاعب بيحرّك نفسه محليًا وبيبعت حالته (مكان/اتجاه/حركة) للمضيف (أو السيرفر) ~12 مرة في الثانية.
+//  - المضيف (أو السيرفر) بيجمّع حالات الكل في رسالة واحدة لكل لاعب (علشان ما نضغطش جسر الأندرويد).
 //  - الإصابة: المهاجم هو اللي بيحدد إنه صاب، وبيبعت الضرر للمصاب مباشرة. المصاب هو المرجع لصحته.
-//  - لما المصاب يموت بيبلّغ المضيف، والمضيف هو المرجع للنتيجة والوقت ونهاية الجولة.
+//  - لما المصاب يموت بيبلّغ المضيف/السيرفر، وهو المرجع للنتيجة والوقت ونهاية الجولة.
+//  - بوتات الأونلاين: بتتحرك عند مشغّل البوتات (نفس عقل bots.js) وبتتبعت حالتها زي أي لاعب (ids من BOT_BASE).
+//    السيرفر بيشيل بوت لما لاعب حقيقي يدخل (bl) وبيرجّع بوت لما حد يخرج (pj). البوتات بتشتغل بس طول ما فيه لاعب حقيقي واحد على الأقل في المباراة.
+//    ضرر البوتات: لو الهدف لاعب حقيقي بنبعتله رسالة «h» بـid البوت (botHit)، ولو اللاعب ضرب بوت بتوصل للمشغّل وهو اللي بيطبّقها (botDmg).
+//  - الأونلاين بيتشغّل على السيرفر (server/worker.js الكلاس Match): كل اللاعبين عملاء (isHost=false) والسيرفر هو المرجع للنتيجة والوقت والعلم وتجميع الحالات وقايمة اللاعبين والبوتات.
+//    البوتات لسه بتتحرك عند «مشغّل البوتات» (A.run = أول لاعب حقيقي، بيتنقل لغيره لو خرج): بيبعت حالتها للسيرفر برسالة «bs»، وبيطبّق الضرر اللي السيرفر بيحوّله له.
+//    الواي فاي المحلي (من غير بوتات) لسه المضيف فيه هو اللاعب (A.isHost) وهو المرجع، زي ما كان.
 //  - بنفس الأسلوب: اللاعبين التانيين بيظهروا كأعداء (E) أو زملاء (AL) في اللعبة، فكل نظام الرادار والعلامات بيشتغل عليهم.
 const NT = (function () {
   'use strict';
@@ -13,10 +19,16 @@ const NT = (function () {
   const TICK = 1 / 12; // معدل إرسال الحالة
   const WIN_SCORE = 30; // أول فريق يوصل لعدد القتلات ده يفوز
   const MATCH_TIME = 600; // ثواني
+  const TEAM_SIZE = 6; // أقصى عدد في الفريق الواحد (لاعبين + بوتات) — 6 ضد 6 زي حد الغرفة (12)
+  const BOT_BASE = 100; // أرقام البوتات بتبدأ من هنا (اللاعبين الحقيقيين أرقامهم أقل)
+  const BOT_DMG = 5.2 / 0.72; // نفس ضرر البوت على اللاعب الحقيقي اللي في hurt() (5.2) بدل ضرره على زميل بوت (0.72)
+  const BOT_RESPAWN = [4, 7]; // ثواني لحد ما البوت يرجع بعد ما يموت
 
-  const A = { on: false, id: -1, team: 0, isHost: false, players: [], sc: [0, 0], cap: [0, 0], lastId: -1, lastW: '' };
+  const A = { on: false, id: -1, team: 0, isHost: false, run: false, players: [], sc: [0, 0], cap: [0, 0], lastId: -1, lastW: '' };
   const FL = [0, 1].map(() => ({ c: -1, home: true, x: 0, z: 0, rt: 0 })); // (المضيف) حالة العلمين: علم الفريق 0 وعلم الفريق 1
   const RP = new Map(); // id -> مجسّم اللاعب الآخر
+  const BE = new Map(); // (المشغّل) id -> مجسّم البوت الحقيقي الحي (البوتات بتتحرك عند المشغّل بس)
+  let botQ = []; // (المشغّل) بوتات ميتة مستنية ترجع: {id, t}
   const latest = new Map(); // (عند المضيف) آخر حالة لكل لاعب
   let pend = []; // (عند المضيف) أحداث (طلقات/انفجارات) جاية في الدفعة الجاية
   let sendT = 0,
@@ -29,6 +41,66 @@ const NT = (function () {
   const r2 = (v) => Math.round(v * 100) / 100;
   const rel = (t) => (t === A.team ? 0 : 1); // 0 = فريقي (أزرق عندي) ، 1 = الخصم
   const pl = (id) => A.players.find((p) => p.id === id);
+  const isBot = (id) => id >= BOT_BASE;
+  const humans = () => A.players.filter((p) => !p.bot);
+  const botHost = () => A.run; // مشغّل البوتات (أونلاين). الواي فاي من غير بوتات
+
+  // ---------- البوتات (عند مشغّل البوتات بس؛ السيرفر هو اللي بيحدد مين البوتات) ----------
+  function spawnBotEnt(p) {
+    const r = rel(p.team),
+      sp = botSP(r, (p.id - BOT_BASE) % TEAM_SIZE);
+    let o;
+    if (r === 0) {
+      mkAl(sp[0], sp[1]);
+      o = AL[AL.length - 1];
+    } else {
+      mk(sp[0], sp[1], p.name);
+      o = E[E.length - 1];
+    }
+    o.nm = p.name;
+    o.bid = p.id;
+    BE.set(p.id, o);
+    return o;
+  }
+  function detachBot(o) {
+    for (const L of [E, AL]) {
+      const i = L.indexOf(o);
+      if (i >= 0) L.splice(i, 1);
+    }
+    BE.delete(o.bid);
+  }
+  // (المشغّل) ضرر على بوت حقيقي من fromId (لاعب أو بوت). بيموّته ويسجّل القتلة ويرجّعه بعد شوية
+  function botDmg(o, d, fromId, hs, wp) {
+    if (!A.on || !botHost() || o.bid == null || o.dying) return;
+    o.hp -= d;
+    o.fl = 0.1;
+    o.hf = 1;
+    o.parts.forEach((q) => q.material.emissive.setHex(0x992211));
+    if (o.hp > 0) return;
+    o.dying = 1;
+    detachBot(o);
+    o.dt = 0;
+    DD.push(o);
+    spark(o.g.position.clone().setY(1.3), 0xb02020, 10, 4);
+    botQ.push({ id: o.bid, t: BOT_RESPAWN[0] + Math.random() * (BOT_RESPAWN[1] - BOT_RESPAWN[0]) });
+    LN().sendHost({ t: 'k', v: o.bid, b: fromId, w: wp || 'رشاش' }); // السيرفر هو اللي بيسجّل القتلة
+  }
+  // (المشغّل) بوت بيضرب لاعب حقيقي (مجسّمه عندي proxy): الضرر بيتبعت للاعب نفسه باسم البوت (عن طريق السيرفر)
+  function botHit(o, d, by) {
+    o.fl = 0.12;
+    o.hf = 1;
+    o.parts.forEach((q) => q.material.emissive.setHex(0x992211));
+    LN().sendHost({ t: 'h', f: by.bid, to: o.rp, d: Math.round(d * BOT_DMG), w: by.wp || 'رشاش' });
+  }
+  function botTick(dt) {
+    for (let i = botQ.length - 1; i >= 0; i--) {
+      botQ[i].t -= dt;
+      if (botQ[i].t > 0) continue;
+      const p = pl(botQ[i].id);
+      botQ.splice(i, 1);
+      if (p && p.bot && humans().length) spawnBotEnt(p);
+    }
+  }
 
   // رسالة من لاعب للكل: المضيف بيبعت مباشرة، والعميل للمضيف (والمضيف بيوزّعها)
   function tx(o) {
@@ -41,8 +113,11 @@ const NT = (function () {
   function startLocal(cfg) {
     A.on = true;
     A.isHost = LN().isHost;
+    A.run = !!cfg.br; // مشغّل البوتات (أونلاين)
     A.id = LN().myId;
-    A.players = cfg.players.map((p) => ({ id: p.id, name: p.name, team: p.team }));
+    A.players = cfg.players.map((p) => (p.bot ? { id: p.id, name: p.name, team: p.team, bot: 1 } : { id: p.id, name: p.name, team: p.team }));
+    BE.clear();
+    botQ = [];
     const me = pl(A.id);
     A.team = me ? me.team : 0;
     A.sc = [0, 0];
@@ -85,6 +160,10 @@ const NT = (function () {
   function init() {
     mt = MATCH_TIME;
     for (const p of A.players) if (p.id !== A.id) stat(p.name, rel(p.team));
+    if (botHost()) {
+      botSpNew();
+      A.players.filter((p) => p.bot).forEach(spawnBotEnt); // البوتات بتتحرك عندي أنا (المضيف/المشغّل) وبتتبعت للباقي
+    }
   }
   function spawnMe() {
     const B = A.team ? MP.e : MP.a;
@@ -138,7 +217,7 @@ const NT = (function () {
   }
   function onState(id, x, z, y, mv, c, h) {
     const p = pl(id);
-    if (!p || id === A.id) return;
+    if (!p || id === A.id || BE.has(id)) return; // البوتات اللي بشغّلها أنا مش محتاجة مجسّم تاني
     const o = RP.get(id) || spawnProxy(p, x, z);
     o.tx = x;
     o.tz = z;
@@ -187,6 +266,8 @@ const NT = (function () {
   }
   function fpos(id) {
     if (id === 0) return dead ? null : { x: pos.x, z: pos.z };
+    const be = BE.get(id);
+    if (be) return { x: be.g.position.x, z: be.g.position.z };
     const s = latest.get(id);
     return s ? { x: s[1], z: s[2] } : null;
   }
@@ -261,7 +342,7 @@ const NT = (function () {
   }
   function carrier(id, x, z) {
     if (id === A.id) return 'me';
-    const o = RP.get(id);
+    const o = BE.get(id) || RP.get(id);
     if (o) return o;
     const p = pl(id);
     return p ? spawnProxy(p, x, z) : { nm: '؟', g: { add() {} } };
@@ -301,7 +382,8 @@ const NT = (function () {
 
   // ---------- الإصابة ----------
   // بتتنادى من dmgE() لما اللاعب يصيب مجسّم لاعب حقيقي
-  function hit(o, d, hs, wp) {
+  function hit(o, d, hs, wp, by) {
+    if (by && by.bid != null) return botHit(o, d, by); // البوت هو اللي ضرب مش أنا
     o.fl = 0.12;
     o.hf = 1;
     o.parts.forEach((p) => p.material.emissive.setHex(0x992211));
@@ -321,7 +403,8 @@ const NT = (function () {
   function died() {
     dP++;
     stat('أنت', 0).d = dP;
-    const m = { t: 'k', v: A.id, b: A.lastId, w: A.lastW || 'رشاش' };
+    const bk = lastBy && lastBy.bid != null; // قتلني بوت (المضيف بس: البوتات الحقيقية عندي)
+    const m = { t: 'k', v: A.id, b: bk ? lastBy.bid : A.lastId, w: (bk && lastBy.wp) || A.lastW || 'رشاش' };
     if (A.isHost) scoreK(m);
     else tx(m);
   }
@@ -355,7 +438,7 @@ const NT = (function () {
     if (b && b.id === A.id) {
       pk++;
       pXp += 10;
-      xp('+10');
+      xp('+10' + (typeof gold == 'function' ? gold('kill') : ''));
       window.MED && MED.kill(m.w);
       stat('أنت', 0).k = pk;
       res[w] = Math.min(res[w] + Math.ceil(W[w].mag / 2), W[w].mag * 8);
@@ -416,6 +499,7 @@ const NT = (function () {
   // ---------- الحلقة (من tdmUpdate) ----------
   function tick(dt) {
     if (A.isHost && CT) flagTick(dt);
+    if (botHost()) botTick(dt);
     sendT -= dt;
     const due = sendT <= 0;
     if (due) {
@@ -427,6 +511,18 @@ const NT = (function () {
         const s = [A.id, r2(pos.x), r2(pos.z), r2(yaw), mv, crh ? 1 : 0, r2(gy + jmpY)];
         if (A.isHost) latest.set(0, s);
         else LN().sendHost({ t: 's', f: A.id, s });
+      }
+      if (botHost()) {
+        const bs = [];
+        for (const [id, o] of BE) {
+          const g = o.g.position,
+            mvb = Math.hypot(g.x - (o.lx === undefined ? g.x : o.lx), g.z - (o.lz === undefined ? g.z : o.lz)) > 0.05 ? 1 : 0;
+          o.lx = g.x;
+          o.lz = g.z;
+          const bst = [id, r2(g.x), r2(g.z), r2(o.g.rotation.y - Math.PI), mvb, 0, 0]; // نفس معادلة updProxy: rotation = yaw + π
+          bs.push(bst);
+        }
+        if (bs.length) LN().sendHost({ t: 'bs', a: bs }); // أونلاين: حالة البوتات للسيرفر
       }
       if (A.isHost) {
         // دفعة واحدة لكل لاعب: حالات الباقي + الأحداث + النتيجة والوقت
@@ -485,7 +581,11 @@ const NT = (function () {
         break;
       case 'h':
         if (m.to === A.id) onHit(m);
-        else if (A.isHost) LN().sendTo(m.to, m);
+        else if (A.isHost) LN().sendTo(m.to, m); // واي فاي: المضيف بيوصّل الإصابة
+        else if (A.run && isBot(m.to)) {
+          const o = BE.get(m.to);
+          if (o) botDmg(o, m.d / DMG_SCALE, m.f, false, m.w); // لاعب ضرب بوت: المشغّل بيطبّق (السيرفر وصّلها)
+        }
         break;
       case 'k':
         if (A.isHost) {
@@ -496,9 +596,39 @@ const NT = (function () {
       case 'kd':
         applyKd(m);
         break;
-      case 'pj':
+      case 'pj': {
+        const had = pl(m.p.id);
         addPlayer(m.p);
+        if (A.run && m.p.bot && !had) spawnBotEnt(pl(m.p.id)); // بوت جديد (حد خرج): المشغّل بيشغّله
         break;
+      }
+      case 'br': // السيرفر بيخلّيني مشغّل البوتات (المشغّل القديم خرج)
+        if (!A.isHost && !A.run) {
+          A.run = true;
+          botSpNew();
+          for (const p of A.players)
+            if (p.bot && !BE.has(p.id)) {
+              dropProxy(p.id, false);
+              spawnBotEnt(p);
+            }
+        }
+        break;
+      case 'bl': {
+        // بوت اتشال (لاعب حقيقي دخل مكانه)
+        const bo = BE.get(m.v);
+        if (bo) {
+          detachBot(bo);
+          S.remove(bo.g);
+        }
+        botQ = botQ.filter((x) => x.id !== m.v);
+        dropProxy(m.v, false);
+        const i = A.players.findIndex((p) => p.id === m.v);
+        if (i >= 0) {
+          delete ST[A.players[i].name];
+          A.players.splice(i, 1);
+        }
+        break;
+      }
       case 'fe':
         applyFe(m);
         break;
@@ -520,7 +650,7 @@ const NT = (function () {
         break;
     }
   }
-  // (من lan.js عند المضيف) لاعب فصل
+  // (من lan.js عند مضيف الواي فاي) لاعب فصل
   function onDrop(id) {
     if (!A.on) return;
     if (CT) flagDropFor(id);
@@ -532,26 +662,11 @@ const NT = (function () {
       A.players.splice(i, 1);
     }
     LN().sendAll({ t: 'left', f: 0, v: id });
-    if (A.players.length < 2 && !LN().online) finish(); // في الأونلاين المباراة بتكمّل حتى لو لاعب واحد
-  }
-  // (المضيف فقط، أونلاين) لاعب دخل والمباراة شغالة: نبعتله «go» وبقية اللاعبين بيضيفوه
-  function lateJoin(p) {
-    if (!A.on || !A.isHost || pl(p.id)) return;
-    const q = { id: p.id, name: p.name, team: p.team };
-    LN().sendAll({ t: 'pj', f: 0, p: q }, p.id);
-    addPlayer(q);
-    LN().sendTo(p.id, {
-      t: 'go',
-      f: 0,
-      map: selectedMap,
-      mode: CT ? 'ctf' : 'tdm',
-      players: LN().players.map((x) => ({ id: x.id, name: x.name, team: x.team })),
-    });
-    if (CT) LN().sendTo(p.id, { t: 'fs', f: 0, fl: FL.map((f) => ({ c: f.c, h: f.home, x: f.x, z: f.z })), cp: A.cap });
+    if (A.players.length < 2) finish(); // واي فاي: لاعب واحد بس فاضل = الجولة خلصت
   }
   function addPlayer(q) {
     if (pl(q.id)) return;
-    A.players.push({ id: q.id, name: q.name, team: q.team });
+    A.players.push(q.bot ? { id: q.id, name: q.name, team: q.team, bot: 1 } : { id: q.id, name: q.name, team: q.team });
     if (q.id !== A.id) {
       stat(q.name, rel(q.team));
       feed(q.name + ' انضم');
@@ -563,7 +678,10 @@ const NT = (function () {
   function quit(fromNet) {
     if (!A.on) return;
     A.on = false;
+    A.run = false;
     for (const id of [...RP.keys()]) dropProxy(id, false);
+    BE.clear();
+    botQ = [];
     WIN = 100;
     eT = 0;
     ['eor', 'over', 'dth', 'sbd', 'pause'].forEach((i) => {
@@ -596,7 +714,13 @@ const NT = (function () {
     died,
     rematch,
     hostGo,
-    lateJoin,
+    botDmg,
+    get id() {
+      return A.id;
+    },
+    get players() {
+      return A.players;
+    },
     onMsg,
     onDrop,
     quit,
