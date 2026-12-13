@@ -22,8 +22,11 @@ function putNear(name,x,z,hw,hd,ry,build,solid){
   if(Math.abs(px)>146||Math.abs(pz)>108||!free(rect(px,pz,hw,hd,ry)))continue;return put(name,px,pz,hw,hd,ry,()=>build(px,pz),solid)}
  skipped.push(name);return false}
 function put(name,x,z,hw,hd,ry,build,solid,force){const r=rect(x,z,hw,hd,ry);
- if(!force&&!free(r)){skipped.push(name);return false}
- occ.push(r);if(solid!==false)solids.push(r);build();return true}
+  if(!force&&!free(r)){skipped.push(name);return false}
+  occ.push(r);
+  // التصادم لازم يطابق المجسم المدوّر، وليس الـ AABB الكبير الذي يحجز زوايا فارغة.
+  if(solid!==false)ob(x,z,ry,-hw,hw,-hd,hd);
+  build();return true}
 function tex(base,spots,n){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
  for(let i=0;i<n;i++){g.fillStyle=spots[i%spots.length];g.globalAlpha=.25;g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*10,2+Math.random()*10)}
  g.strokeStyle='rgba(0,0,0,.22)';g.lineWidth=1;for(let i=0;i<7;i++){let x=Math.random()*256,y=Math.random()*256;g.beginPath();g.moveTo(x,y);for(let j=0;j<5;j++){x+=Math.random()*40-12;y+=Math.random()*40-12;g.lineTo(x,y)}g.stroke()}
@@ -93,11 +96,17 @@ function heli(x,z,ry){const g=new THREE.Group();const b=new THREE.Mesh(new THREE
 /* ---------- داخليات: أثاث (كراسي/مكاتب) + هناجر مجوفة + برج بسلم حلزوني + دور علوي في الترمينال ---------- */
 function sol(x,z,hw,hd,h){const r=[x-hw,x+hw,z-hd,z+hd];if(h!==undefined)r.h=h;solids.push(r)}
 function rr(x0,x1,z0,z1){solids.push([Math.min(x0,x1),Math.max(x0,x1),z0,z1])}
+/* ob: تصادم مضبوط على حدود المجسم الفعلية. (x,z)=نقطة أصل المجسم، ry=دورانه، [lx0..lx1]×[lz0..lz1]=حدوده المحلية (محور x للأمام).
+   الصندوق في اللعبة محاذي للمحاور (AABB)، فالمستطيل المايل بيتقسّم لقطع صغيرة عشان الأركان الفاضية ما تمنعش اللاعب. o={h} للي ينفع تطلعه، o={y0} للي اللاعب يعدّي تحته */
+function ob(x,z,ry,lx0,lx1,lz0,lz1,o){const c=Math.cos(ry||0),s=Math.sin(ry||0),ac=Math.abs(c),as=Math.abs(s),d=Math.min(as,ac),big=o&&o.y0!==undefined,sg=d<.05?1e9:Math.max(big?7:1.2,(big?3:.5)/d);   // القطع اللي فوق راس اللاعب (y0) أخشن: ما بتأثرش إلا على اللي واقف عالي
+ const nx=Math.max(1,Math.ceil((lx1-lx0)/sg)),nz=Math.max(1,Math.ceil((lz1-lz0)/sg)),wx=(lx1-lx0)/nx,wz=(lz1-lz0)/nz;
+ for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const mx=lx0+wx*(i+.5),mz=lz0+wz*(j+.5),cx=x+mx*c+mz*s,cz=z-mx*s+mz*c,hx=wx/2*ac+wz/2*as,hz=wx/2*as+wz/2*ac;
+  const r=[cx-hx,cx+hx,cz-hz,cz+hz];if(o){if(o.h!==undefined)r.h=o.h;if(o.y0!==undefined)r.y0=o.y0}solids.push(r)}}
 function chair(x,y,z,s,c){c=c||0x3a4a6a;box(.7,.1,.7,c,x,y+.45,z);box(.7,.7,.12,c,x,y+.55,z+.29*s);[-.28,.28].forEach(a=>[-.28,.28].forEach(b=>box(.08,.45,.08,0x333,x+a,y,z+b)));sol(x,z,.38,.38,y+.5)}
 function desk(x,y,z,w,d,c){box(w,.1,d,c||0x7a5a3a,x,y+.75,z);[-1,1].forEach(a=>[-1,1].forEach(b=>box(.1,.75,.1,0x333,x+a*(w/2-.1),y,z+b*(d/2-.1))));sol(x,z,w/2,d/2)}
 function hangar(x,z){const W=0xb9b2a0,Z0=z-8,Z1=z+8;
  box(40,.1,16,0x5c5b57,x,0,z);[-8,8].forEach(a=>box(.3,.02,15,0xd8b21f,x+a,.1,z));box(34,.02,.3,0xd8b21f,x,.1,z-6.5);box(40,6,.6,W,x,0,Z1-.3);box(14,1.4,.6,W,x,4.6,Z0+.3);box(40.6,.5,16.6,0x8d8a80,x,6,z);
- [-1,1].forEach(k=>{box(.6,6,16,W,x+k*19.7,0,z);box(13,6,.6,W,x+k*13.5,0,Z0+.3);rr(x+k*19.4,x+k*20,Z0,Z1);rr(x+k*7,x+k*20,Z0,Z0+.6)});rr(x-20,x+20,Z1-.6,Z1);
+ [-1,1].forEach(k=>{box(.6,6,16,W,x+k*19.7,0,z);box(13,6,.6,W,x+k*13.5,0,Z0+.3);rr(x+k*19.4,x+k*20,Z0,Z1);rr(x+k*7,x+k*20,Z0-.3,Z0+.6)});rr(x-20,x+20,Z1-.6,Z1);
  const r=new THREE.Mesh(new THREE.CylinderGeometry(8,8,40,20,1,false,0,Math.PI),M(0x8d8a80));r.rotation.z=Math.PI/2;r.scale.x=.55;r.position.set(x,6.25,z);r.castShadow=true;Q.add(r);   // نص أسطوانة: القوس فوق السقف بس
  [0,1,4,5].forEach(i=>box(5,4.6,.3,0xd8b21f,x-17.5+i*7,0,Z0-.15));box(41,.4,.4,0x555,x,6,Z0-.2);
  for(let i=0;i<5;i++)box(2.2,.2,.6,0xfff4c8,x-16+i*8,5.8,z);box(8,1,.2,0x1b3f8f,x,4.9,Z0-.1);[-3,3].forEach(a=>box(.6,.4,.6,0xfff4c8,x+a,6.1,Z0-.5));
@@ -145,16 +154,16 @@ const TZ=-95;
 put('terminal',0,TZ,76,13,0,()=>{
  box(144,.4,24,0x6e6c68,0,0,TZ);box(144,13,1,0xc9c6bc,0,0,TZ-12);
  [-72,72].forEach(x=>box(1,13,24,0xc9c6bc,x,0,TZ));box(148,1.6,28,0x2c2e30,0,13,TZ);box(110,6,16,0x34373a,0,14.6,TZ);box(110,3,.5,0x15191c,0,16,TZ+8.1);box(2,7,2,0x555555,0,20.6,TZ);for(let k=0;k<4;k++)box(1.4,.5,.8,0xdddddd,-1.5+k,27,TZ);
- for(let k=0;k<6;k++){box(10,.8,1.2,0x6b6a66,-60+k*24,0,TZ+14.5);box(9,.9,1,0x2f7a3a,-60+k*24,.8,TZ+14.5);sol(-60+k*24,TZ+14.5,5,.6,1.7);box(14,8,1,0xc9c6bc,-60+k*24,0,TZ+12);box(1.8,13,1.8,0xa9a9a4,-48+k*24,0,TZ+13)}
+ for(let k=0;k<6;k++){box(10,.8,1.2,0x6b6a66,-60+k*24,0,TZ+14.5);box(9,.9,1,0x2f7a3a,-60+k*24,.8,TZ+14.5);sol(-60+k*24,TZ+14.5,5,.6,1.7);box(14,8,1,0xc9c6bc,-60+k*24,0,TZ+12);box(1.8,13,1.8,0xa9a9a4,-48+k*24,0,TZ+13);sol(-48+k*24,TZ+13,.9,.9)}
  box(144,4,.4,0x161b1f,0,9,TZ+12.2);
  for(let x=-72;x<=72;x+=2.5)box(.5,5,.9,0x6c7078,x,8.2,TZ+12.9);
  for(let r=0;r<3;r++)for(let k=0;k<8;k++){const sx=-56+k*16,sz=TZ-4+r*4.5;box(8,.28,1.6,0x6a3f8f,sx,.5,sz);box(8,.9,.28,0x58327a,sx,.5,sz-.85);[-3.8,-1.3,1.3,3.8].forEach(a=>box(.14,.5,1.2,0x333,sx+a,0,sz));[-4,-2,0,2,4].forEach(a=>box(.12,.35,1.4,0x3a2150,sx+a,.78,sz));sol(sx,sz,4,.9,.78)}
  for(let k=0;k<5;k++)for(let r=0;r<2;r++)box(3,.15,.7,0xfff6d0,-48+k*24,12.8,TZ-6+r*10);[1,-1].forEach(mezz);
- box(70,3,3,0x4a4036,0,0,TZ-9);for(let k=-5;k<=5;k++)box(.3,.02,22,0xcfcac0,k*12,.4,TZ);box(144,.02,3,0x8a8d92,0,.4,TZ+5);
+ box(70,3,3,0x4a4036,0,0,TZ-9);rr(-35,35,TZ-10.5,TZ-7.5);for(let k=-5;k<=5;k++)box(.3,.02,22,0xcfcac0,k*12,.4,TZ);box(144,.02,3,0x8a8d92,0,.4,TZ+5);
  for(let k=0;k<5;k++){box(3.6,2.2,.3,0x15202a,-56+k*28,5,TZ-11.4);box(3,1.6,.1,0x4a9be8,-56+k*28,5.3,TZ-11.2)}
  box(10,4,.5,0x111,20,6,TZ-11.3);box(8,.6,.2,0xd02020,20,7.7,TZ-11.0);
  [-60,-30,0,30,60].forEach(x=>[-11,11].forEach(z=>{box(3.2,1.4,2.2,0x9a9a96,x,14.6,TZ+z);box(2.4,.15,1.6,0x555,x,16,TZ+z)}));box(150,1.4,15,0x77797b,0,12,TZ+19);box(150,.5,15.6,0x3a3c3e,0,13.4,TZ+19);
- for(let k=-3;k<=3;k++){box(2.6,12,2.6,0x9c9c97,k*22,0,TZ+25.5);solids.push([k*22-1.5,k*22+1.5,TZ+24,TZ+27])}
+ for(let k=-3;k<=3;k++){box(2.6,12,2.6,0x9c9c97,k*22,0,TZ+25.5);sol(k*22,TZ+25.5,1.3,1.3)}
  [-31,54].forEach((bx,i)=>{box(7,3.4,.4,0x1b3f8f,bx,13.9,TZ+26.3);label(i?'19':'17',bx,15.6,TZ+26.55,6.6,3)})},false);
 // terminal collision walls (player can only enter through the door gaps)
 solids.push([-72,72,TZ-12.5,TZ-11.5],[-72.5,-71.5,TZ-12,TZ+12],[71.5,72.5,TZ-12,TZ+12]);
@@ -162,16 +171,23 @@ for(let k=0;k<6;k++)solids.push([-67+k*24,-53+k*24,TZ+11.5,TZ+12.5]);
 
 /* ---------- planes + bridges + stairs ---------- */
 const PZ=-38;
-put('plane1',-45,PZ,31,28,.08,()=>plane(0x2f72d6,0xf2f2f2,-45,.08,PZ),false);solids.push(rect(-45,PZ,31,4,.08));
-put('plane2',40,PZ,31,28,-.07,()=>plane(0xeeede6,0x3a4252,40,-.07,PZ),false);solids.push(rect(40,PZ,31,4,-.07));
-put('plane3',-104,50,31,28,.9,()=>plane(0xe4e2da,0x2e3a58,-104,.9,50),false);
-put('bridge1',-31,-65,3.4,19,0,()=>bridge(-31,PZ),true,true);put('bridge2',54,-65,3.4,19,0,()=>bridge(54,PZ),true,true);
-put('stairs1',-63,PZ+10,3.2,6,0,()=>stairs(-63,PZ+10.3,Math.PI),true,true);
-put('stairs2',22,PZ+10,3.2,6,0,()=>stairs(22,PZ+10.3,Math.PI),true,true);
+/* تصادم الطيارة من أبعادها الفعلية: عجل الأنف (x=19) والعجل الرئيسي (x=0, z=±4.8) بس هما اللي على الأرض؛ البدن (3.2م) والمحركات (1.9م) فوق راس اللاعب فبيعدّي تحتهم */
+function planeOB(x,z,ry){ob(x,z,ry,18.4,19.6,-.8,.8);[-1,1].forEach(k=>{ob(x,z,ry,-1.6,1.6,k*4.8-.4,k*4.8+.4);ob(x,z,ry,2,8.2,k*11-1.7,k*11+1.7,{y0:1.9})});ob(x,z,ry,-33,29.4,-3.6,3.6,{y0:3.2})}
+put('plane1',-45,PZ,31,28,.08,()=>{plane(0x2f72d6,0xf2f2f2,-45,.08,PZ);planeOB(-45,PZ,.08)},false);
+put('plane2',40,PZ,31,28,-.07,()=>{plane(0xeeede6,0x3a4252,40,-.07,PZ);planeOB(40,PZ,-.07)},false);
+put('plane3',-104,50,31,28,.9,()=>{plane(0xe4e2da,0x2e3a58,-104,.9,50);planeOB(-104,50,.9)},false);
+/* الجسر مرفوع 3م: تحته عبور. اللي على الأرض هو رجلين الجسر (z=-60,-72) وقاعدتهم؛ النفق (3م) والكابينة (2.5م) فوق راس اللاعب */
+function bridgeOB(x){[-60,-72].forEach(z=>{sol(x,z,.5,.5);sol(x,z,1.5,.8,.5)});solids.push(Object.assign([x-2.7,x+2.7,-83,-47.9],{y0:2.95}),Object.assign([x-3,x+3,-48,-43],{y0:2.5}))}
+put('bridge1',-31,-65,3.4,19,0,()=>{bridge(-31,PZ);bridgeOB(-31)},false,true);put('bridge2',54,-65,3.4,19,0,()=>{bridge(54,PZ);bridgeOB(54)},false,true);
+/* السلم: الجسم (6×2.6) + أول درجتين على الأرض؛ باقي الدرجات (من 2م) فوق راس اللاعب */
+function stairsOB(x,z){ob(x,z,Math.PI,-3,3,-1.3,1.3);ob(x,z,Math.PI,-1.1,1.1,1.3,2.9);ob(x,z,Math.PI,-1.1,1.1,2.9,6.5,{y0:2})}
+put('stairs1',-63,PZ+10,3.2,6,0,()=>{stairs(-63,PZ+10.3,Math.PI);stairsOB(-63,PZ+10.3)},false,true);
+put('stairs2',22,PZ+10,3.2,6,0,()=>{stairs(22,PZ+10.3,Math.PI);stairsOB(22,PZ+10.3)},false,true);
 
 /* ---------- fixed landmarks ---------- */
 put('tower',16,102,6.4,6.4,0,()=>tower(16,102),false);
-put('unfinished',118,-72,16,9,0,()=>{for(let f=0;f<4;f++)box(30,.8,16,0xa9a69c,118,f*6,-72);
+put('unfinished',118,-72,16,9,0,()=>{for(let f=0;f<4;f++)box(30,f?.8:.12,16,0xa9a69c,118,f*6,-72);   // أرضية الدور الأرضي رفيعة عشان اللاعب ما يغطسش فيها
+ for(let x=0;x<=30;x+=10)for(let z=0;z<=16;z+=8)sol(103+x,-80+z,.6,.6);   // الأعمدة 1.2م
  for(let x=0;x<=30;x+=10)for(let z=0;z<=16;z+=8)box(1.2,24,1.2,0x9a978d,103+x,0,-80+z);
  for(let x=0;x<=30;x+=10)for(let z=0;z<=16;z+=8)box(.15,3,.15,0x7a5a3a,103+x,24,-80+z);
  box(1,34,1,0xe0a020,135,0,-72);box(26,.6,.8,0xe0a020,125,34,-72);box(3,1.6,2,0x555555,137,32.6,-72);box(.2,8,.2,0x333,114,26,-72);box(1.4,1,1.4,0x777,114,25,-72);solids.push([134.5,135.5,-72.5,-71.5]);
@@ -195,7 +211,7 @@ const ramp=(cx,cz,yw)=>{const o=new THREE.Group(),g=new THREE.Group(),L=36.4/Mat
  box(4.6,1.2,9,0xf0f0ea,0,.9,20,o);box(3.8,2.2,3,0xf0f0ea,0,.9,26,o);box(3.9,.8,.2,0x1f2f3a,0,2.2,27.55,o);[-2.4,2.4].forEach(x=>[17,24].forEach(z=>{const w=cyl(.9,.6,0x111111,x,.9,z,o);w.rotation.z=Math.PI/2}));
  o.position.set(cx,0,cz);o.rotation.y=yw;Q.add(o)};
 const RMP=[{cx:-24.9,cz:25.5,yw:-Math.PI/3},{cx:24.9,cz:25.5,yw:Math.PI/3}];
-RMP.forEach((r,k)=>put(k?'rampR':'rampL',r.cx,r.cz,3.4,28,r.yw,()=>ramp(r.cx,r.cz,r.yw),false,true));
+RMP.forEach((r,k)=>put(k?'rampR':'rampL',r.cx,r.cz,3.4,28,r.yw,()=>{ramp(r.cx,r.cz,r.yw);ob(r.cx,r.cz,r.yw,-2.5,2.5,15.5,27.5)},false,true));
 const fire=new THREE.Mesh(new THREE.SphereGeometry(3,10,8),new THREE.MeshBasicMaterial({color:0xff7a18}));fire.position.set(0,3,-27);Q.add(fire);
 const fi=new THREE.Mesh(new THREE.SphereGeometry(1.8,8,6),new THREE.MeshBasicMaterial({color:0xffd23a}));fi.position.set(0,2.8,-27);Q.add(fi);
 const smoke=[];for(let i=0;i<9;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(3+i*.7,10,8),new THREE.MeshLambertMaterial({color:0x3a3632,transparent:true,opacity:.55-i*.04}));m.position.set(i*.6,7+i*5,-27);Q.add(m);smoke.push(m)}
@@ -203,49 +219,51 @@ occ.push([-6,6,-33,-21]);
 [BA,BE].forEach(b=>occ.push([b[0]-13,b[0]+13,b[1]-13,b[1]+13])); // قاعدتين: مساحة فاضية حوالين نقط الظهور
   /* ---------- شكاير رمل حوالين القاعدتين (غطا): بتتحط قبل العربيات والحاويات عشان ليها الأولوية ---------- */
   function sandWall(x,z,len){const g=new THREE.Group(),n=Math.round(len/1.4);
-   for(let r=0;r<2;r++)for(let k=0;k<n;k++)box(.9,.8,1.4,0xb09a70,0,r*.8,-len/2+.7+k*1.4+(r%2)*.5,g);g.position.set(x,0,z);Q.add(g)}
+   for(let r=0;r<2;r++)for(let k=0;k<n;k++)box(.9,.8,1.4,0xb09a70,0,r*.8,-len/2+.7+k*1.4+(r%2)*.5,g);g.position.set(x,0,z);Q.add(g);sol(x,z+.15,.5,5.15)}
   [[BA,1],[BE,-1]].forEach(([b,sg])=>{
-   put('basecover',b[0]+17*sg,b[1]-11,.9,5.6,0,()=>sandWall(b[0]+17*sg,b[1]-11,10));
-   put('basecover',b[0]+17*sg,b[1]+9,.9,5.6,0,()=>sandWall(b[0]+17*sg,b[1]+9,10))});
+   put('basecover',b[0]+17*sg,b[1]-11,.9,5.6,0,()=>sandWall(b[0]+17*sg,b[1]-11,10),false);
+   put('basecover',b[0]+17*sg,b[1]+9,.9,5.6,0,()=>sandWall(b[0]+17*sg,b[1]+9,10),false)});
 
-put('mastL',140,-30,3,3,0,()=>{for(let y=0;y<14;y+=4){box(.35,4,.35,0x777,139,y,-30);box(.35,4,.35,0x777,142,y,-30)}});
+put('mastL',140,-30,3,3,0,()=>{for(let y=0;y<14;y+=4){box(.35,4,.35,0x777,139,y,-30);box(.35,4,.35,0x777,142,y,-30)}sol(139,-30,.25,.25);sol(142,-30,.25,.25)},false);
 
 /* ---------- vehicles (checked against everything above) ---------- */
 [[-5,48,0,0x3a9a4a],[-20,60,0,0xe6c020],[35,56,0,0x3a9a4a],[100,52,0,0xe6c020],[-45,70,0,0x3a9a4a]].forEach(([x,z,r,c],i)=>put('bus'+i,x,z,8.8,2.3,r,()=>bus(x,z,r,c),false));
-[[-22,22,.3],[60,24,-.2],[10,30,.9]].forEach(([x,z,r],i)=>putNear('suv'+i,x,z,2.8,1.3,r,(X,Z)=>suv(X,Z,r)));
-putNear('armored',-38,8,3.8,1.8,.4,(X,Z)=>armored(X,Z,.4));
-put('fire',110,24,5.8,1.9,Math.PI,()=>firetruck(110,24,Math.PI));
-putNear('tug1',-40,40,8,1.4,.05,(X,Z)=>tug(X,Z,.05));putNear('tug2',30,76,8,1.4,-.1,(X,Z)=>tug(X,Z,-.1));
-put('heli',135,64,6,6,.6,()=>heli(135,64,.6));
-putNear('fuel1',-62,80,4.8,1.7,.1,(X,Z)=>fueltruck(X,Z,.1));putNear('fuel2',96,70,4.8,1.7,-.2,(X,Z)=>fueltruck(X,Z,-.2));
-[[-70,8,0,5],[70,6,0,5],[0,48,0,6],[-40,-5,1.2,3],[45,-8,-1.1,3]].forEach(([x,z,r,n],i)=>putNear('barrier'+i,x,z,n*1.5+.3,.7,r,(X,Z)=>barrier(X,Z,r,n)));
-[[-18,-6],[30,44],[-90,36],[105,-40],[-100,-52],[70,92]].forEach(([x,z],i)=>putNear('drums'+i,x,z,2,2,0,(X,Z)=>drums(X,Z)));
-putNear('windsock',100,90,1.2,1.2,0,(X,Z)=>windsock(X,Z),false);
-[[-14,40],[-26,-2]].forEach(([x,z],i)=>putNear('sand'+i,x,z,4,1.5,0,(X,Z)=>{for(let r=0;r<2;r++)for(let k=0;k<5;k++)box(1.4,.8,.9,0xb09a70,X-3.5+k*1.4+(r%2)*.7,r*.8,Z)}));
-put('cones',62,40,9,1,0,()=>{for(let i=0;i<10;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.5,1.2,8),M(0xe86a1c));c.position.set(54+i*1.8,.6,40);c.castShadow=true;Q.add(c);box(.9,.1,.9,0x222222,54+i*1.8,0,40);cyl(.32,.2,0xf4f4f0,54+i*1.8,.7,40,null,8)}},false);
+[[-22,22,.3],[60,24,-.2],[10,30,.9]].forEach(([x,z,r],i)=>putNear('suv'+i,x,z,2.8,1.3,r,(X,Z)=>{suv(X,Z,r);ob(X,Z,r,-2.76,2.78,-1.25,1.25)},false));
+putNear('armored',-38,8,3.8,1.8,.4,(X,Z)=>{armored(X,Z,.4);ob(X,Z,.4,-3.5,3.8,-1.6,1.6)},false);
+put('fire',110,24,5.8,1.9,Math.PI,()=>{firetruck(110,24,Math.PI);ob(110,24,Math.PI,-6.1,6.9,-1.9,1.9)},false);
+/* التراكتور: مقدمته عند الأصل وعربياته ورا (x من -15 لـ 1.6)، فالحجز والتصادم متمركزين على الشكل الفعلي مش على الأصل */
+const tugNear=(n,x,z,r)=>{const c=Math.cos(r),s=Math.sin(r);putNear(n,x-6.7*c,z+6.7*s,8.4,1.3,r,(X,Z)=>{const ox=X+6.7*c,oz=Z-6.7*s;tug(ox,oz,r);ob(ox,oz,r,-1.5,1.65,-1,1);for(let k=1;k<4;k++)ob(ox,oz,r,-k*4.4-1.8,-k*4.4+1.8,-1.2,1.2)},false)};
+tugNear('tug1',-40,40,.05);tugNear('tug2',30,76,-.1);
+put('heli',135,64,6,6,.6,()=>{heli(135,64,.6);ob(135,64,.6,-3.6,3.6,-2.4,2.4)},false);
+putNear('fuel1',-62,80,4.8,1.7,.1,(X,Z)=>{fueltruck(X,Z,.1);ob(X,Z,.1,-4.6,5,-1.4,1.4)},false);putNear('fuel2',96,70,4.8,1.7,-.2,(X,Z)=>{fueltruck(X,Z,-.2);ob(X,Z,-.2,-4.6,5,-1.4,1.4)},false);
+[[-70,8,0,5],[70,6,0,5],[0,48,0,6],[-40,-5,1.2,3],[45,-8,-1.1,3]].forEach(([x,z,r,n],i)=>putNear('barrier'+i,x,z,n*1.5+.3,.7,r,(X,Z)=>{barrier(X,Z,r,n);ob(X,Z,r,-(n*1.5-.1),n*1.5-.1,-.36,.36)},false));
+[[-18,-6],[30,44],[-90,36],[105,-40],[-100,-52],[70,92]].forEach(([x,z],i)=>putNear('drums'+i,x,z,2,2,0,(X,Z)=>{drums(X,Z);[[0,0],[1.1,.3],[.4,1.1],[-.9,.8],[1.5,-1]].forEach(([a,b])=>sol(X+a,Z+b,.47,.47))},false));
+putNear('windsock',100,90,1.2,1.2,0,(X,Z)=>{windsock(X,Z);sol(X,Z,.5,.5,.4)},false);
+[[-14,40],[-26,-2]].forEach(([x,z],i)=>putNear('sand'+i,x,z,4,1.5,0,(X,Z)=>{for(let r=0;r<2;r++)for(let k=0;k<5;k++)box(1.4,.8,.9,0xb09a70,X-3.5+k*1.4+(r%2)*.7,r*.8,Z);sol(X-.35,Z,3.85,.45)},false));
+put('cones',62,40,9,1,0,()=>{for(let i=0;i<10;i++){const c=new THREE.Mesh(new THREE.ConeGeometry(.5,1.2,8),M(0xe86a1c));c.position.set(54+i*1.8,.6,40);c.castShadow=true;Q.add(c);box(.9,.1,.9,0x222222,54+i*1.8,0,40);cyl(.32,.2,0xf4f4f0,54+i*1.8,.7,40,null,8);sol(54+i*1.8,40,.45,.45,1.2)}},false);
 [[-9,-12],[-30,86]].forEach(([x,z],i)=>put('flag'+i,x,z,1,1,0,()=>{cyl(.12,7,0x888,x,3.5,z);box(2.4,1.5,.1,0x8a5adf,x+1.3,5.2,z);cyl(.25,.5,0xd8b21f,x,7.1,z,null,8)},false));
 
 function xpole(x,z){const g=new THREE.Group();[.6,-.6].forEach(a=>{const b=box(.35,7,.35,0x6a5a48,0,0,0,g);b.position.y=4.2;b.rotation.z=a});cyl(.5,1.2,0x555555,0,.6,0,g);g.position.set(x,0,z);Q.add(g)}
 function beltloader(x,z,ry){const g=new THREE.Group();box(8,.8,2.4,0xe8e8e0,0,.7,0,g);box(7,.3,1.5,0xb8c030,0,1.5,0,g);[-3,3].forEach(a=>[-1.2,1.2].forEach(b=>wh(.5,.4,a,.5,b,g)));g.position.set(x,0,z);g.rotation.y=ry;Q.add(g)}
 function uld(x,z,ry,c){const g=new THREE.Group();box(4,.5,4,0xe8e8e2,0,.5,0,g);box(3.6,3.8,3.6,c,0,1,0,g);box(3.65,.3,3.65,0x7a2a14,0,4.6,0,g);box(3.7,.18,3.7,0x2a2a2a,0,2.6,0,g);box(.12,3.7,.12,0x2a2a2a,1.82,1,1.82,g);box(.12,3.7,.12,0x2a2a2a,-1.82,1,-1.82,g);g.position.set(x,0,z);g.rotation.y=ry;Q.add(g)}
 (function(){let sd=5;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;let n=0,tr=0;
- while(n<9&&tr<400){tr++;const x=-140+rnd()*280,z=-12+rnd()*110;if(put('xpole',x,z,1.8,1.8,0,()=>xpole(x,z)))n++}})();
-[[75,46,.1]].forEach(([x,z,r],i)=>put('belt'+i,x,z,4.2,1.4,r,()=>beltloader(x,z,r)));
+ while(n<9&&tr<400){tr++;const x=-140+rnd()*280,z=-12+rnd()*110;if(put('xpole',x,z,1.8,1.8,0,()=>{xpole(x,z);sol(x,z,.7,.7)},false))n++}})();
+[[75,46,.1]].forEach(([x,z,r],i)=>put('belt'+i,x,z,4.2,1.4,r,()=>{beltloader(x,z,r);ob(x,z,r,-4,4,-1.2,1.2)},false));
 (function(){let sd=9;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;const cs=[0xc2481c,0xb83a1c,0xc2481c,0x9a2e1a];let n=0,tr=0;
  while(n<14&&tr<600){tr++;const q=rnd(),x=q<.7?-70+rnd()*140:(q<.85?-150+rnd()*40:110+rnd()*40),z=q<.7?-80+rnd()*14:-40+rnd()*50,r=rnd()*3,c=cs[n%4];
-  if(put('uld',x,z,2.7,2.7,r,()=>uld(x,z,r,c)))n++}})();
+  if(put('uld',x,z,2.7,2.7,r,()=>{uld(x,z,r,c);ob(x,z,r,-2,2,-2,2)},false))n++}})();
 const RG=new THREE.Group();   // مباني الأفق: مجسم واحد من غير ظل ولا تصادم
 for(let i=0;i<46;i++){const a=i/46*Math.PI*2,d=170+Math.random()*40;box(30+Math.random()*60,6+Math.random()*26,18+Math.random()*30,i%3?0xa4a6a8:0x93979b,Math.sin(a)*d*1.35,0,Math.cos(a)*d,RG).rotation.y=-a}
 put('burnbus',0,-27,9.5,2.4,0,()=>bus(0,-27,0,0),false,true);
-put('saucer',-122,-98,34,17,0,()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,14,0,Math.PI*2,0,Math.PI/2),M(0xcfcfca));m.scale.set(32,10,15);m.position.set(-122,0,-98);m.castShadow=true;Q.add(m);const b=cyl(32,2.2,0x2a3a46,-122,4.4,-98,null,40);b.scale.set(1,1,.47);for(let i=0;i<24;i++){const a=i/24*Math.PI*2;box(1.2,.7,1,0x8ae8ff,-122+Math.cos(a)*32.1,3.9,-98+Math.sin(a)*15.1).rotation.y=-a}});
-[[22,16,.5],[-62,24,-.4],[88,32,2.6]].forEach(([x,z,r],i)=>putNear('tech'+i,x,z,3.4,1.8,r,(X,Z)=>technical(X,Z,r)));
+put('saucer',-122,-98,34,17,0,()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,14,0,Math.PI*2,0,Math.PI/2),M(0xcfcfca));m.scale.set(32,10,15);m.position.set(-122,0,-98);m.castShadow=true;Q.add(m);const b=cyl(32,2.2,0x2a3a46,-122,4.4,-98,null,40);b.scale.set(1,1,.47);for(let i=0;i<24;i++){const a=i/24*Math.PI*2;box(1.2,.7,1,0x8ae8ff,-122+Math.cos(a)*32.1,3.9,-98+Math.sin(a)*15.1).rotation.y=-a}for(let i=-5;i<5;i++){const zc=i*3+1.5,zn=Math.max(0,Math.abs(zc)-1.5);sol(-122,-98+zc,32*Math.sqrt(Math.max(0,1-zn*zn/225)),1.5)}},false);
+[[22,16,.5],[-62,24,-.4],[88,32,2.6]].forEach(([x,z,r],i)=>putNear('tech'+i,x,z,3.4,1.8,r,(X,Z)=>{technical(X,Z,r);ob(X,Z,r,-2.8,2.9,-1.45,1.45)},false));
 /* ---------- scattered cargo / GSE, collision-free ---------- */
 (function(){let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
  const cols=[0x6a7a7a,0x4a8a8a,0xc0501f,0x8a8a84,0x9a2e1a,0x4a4a46,0xd8d2bc];let n=0,tries=0;
  while(n<24&&tries<900){tries++;const w=3+rnd()*5,h=1.2+rnd()*2,d=1.6+rnd()*1.4,ry=rnd()*Math.PI;let x,z;
   const q=rnd();if(q<.55){x=-145+rnd()*290;z=12+rnd()*95}else if(q<.8){x=96+rnd()*50;z=-60+rnd()*70}else{x=-148+rnd()*22;z=-60+rnd()*60}
-  const c=cols[n%cols.length];if(put('clutter',x,z,w/2,d/2,ry,()=>{box(w,h,d,c,x,0,z).rotation.y=ry})){if(h<=1.5)solids[solids.length-1].h=h;n++}}
- for(let gx=-135;gx<=135;gx+=36)[-26,26,62,98].forEach(gz=>put('mast',gx,gz,.7,.7,0,()=>mast(gx,gz)))})();
+  const c=cols[n%cols.length];if(put('clutter',x,z,w/2,d/2,ry,()=>{box(w,h,d,c,x,0,z).rotation.y=ry;ob(x,z,ry,-w/2,w/2,-d/2,d/2,h<=1.5?{h}:null)},false)){n++}}
+ for(let gx=-135;gx<=135;gx+=36)[-26,26,62,98].forEach(gz=>put('mast',gx,gz,.7,.7,0,()=>{mast(gx,gz);sol(gx,gz,.45,.45)},false))})();
 /* ---------- boundary walls ---------- */
 
 box(318,5,1.4,0xaaa8a2,0,0,118);box(318,5,1.4,0xaaa8a2,0,0,-118);box(1.4,5,236,0xaaa8a2,-158,0,0);box(1.4,5,236,0xaaa8a2,158,0,0);
@@ -289,7 +307,7 @@ solids.push([-159,-157,-118,118],[157,159,-118,118],[-159,159,117,119],[-159,159
   Q.add(RG);
 
   /* ---------- تصادم + ربط الخريطة باللعبة ---------- */
-  const OBL = solids.map(r => { const o = { x: (r[0] + r[1]) / 2, z: (r[2] + r[3]) / 2, hx: (r[1] - r[0]) / 2, hz: (r[3] - r[2]) / 2 }; if (r.h !== undefined) o.h = r.h; return o; });
+  const OBL = solids.map(r => { const o = { x: (r[0] + r[1]) / 2, z: (r[2] + r[3]) / 2, hx: (r[1] - r[0]) / 2, hz: (r[3] - r[2]) / 2 }; if (r.h !== undefined) o.h = r.h; if (r.y0 !== undefined) o.y0 = r.y0; return o; });
   const P = MPS.airport;
   P.ob.push(...OBL); P.om.push(...chunks);
   CRC.airport = [[8, -6], [11, -11], [5, -12], [12, -1], [3, 4], [-4, -9]].map(p => [BA[0] + p[0], BA[1] + p[1]]);   // الصندوق التاني بيتحسب مقلوب عند قاعدة العدو
