@@ -59,7 +59,7 @@ const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
   assert.ok(msgs[1].some((m) => m.t === 'br'), 'اللاعب التاني بقى مشغّل البوتات');
   // السيرفر نفسه لو قفل الاتصال: العميل بيتبلّغ (علشان يحاول يدخل تاني)
   let down = 0; ps[2].addListener('link', (e) => { if (e.state === 'closed') down++; });
-  matches.get('play-desert-tdm-1').peers.get(3).close(); await wait(40);
+  matches.get('r2-play-desert-tdm-1').peers.get(3).close(); await wait(40);
   assert.strictEqual(down, 1, 'العميل اتبلّغ إن الاتصال اتقفل');
   // قايمة السيرفرات: 4 خرايط × نوعين × سيرفرين، وعدد اللاعبين الحقيقيين صحيح
   const lr = await W.def.fetch({ url: 'https://r/list', headers: { get: () => null } }, env);
