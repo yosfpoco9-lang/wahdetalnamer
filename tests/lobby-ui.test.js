@@ -1,0 +1,31 @@
+// واجهة ردهة الأونلاين (www/lan.js): زرار «ابدأ» ظاهر دايمًا + عدّاد الـ30 ثانية + الضغط بيبعت start
+const vm = require('vm'), fs = require('fs'), assert = require('assert'), path = require('path');
+const src = fs.readFileSync((process.argv[2] || path.resolve(__dirname, '..')) + '/www/lan.js', 'utf8');
+const els = {}, made = [];
+const mkEl = (id) => ({ id, value: '', textContent: '', style: {}, disabled: false, dataset: {}, L: {}, classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); }, toggle(c, f) { f ? this.s.add(c) : this.s.delete(c); }, contains(c) { return this.s.has(c); } }, addEventListener(n, f) { this.L[n] = f; }, appendChild() {}, set onclick(f) { this.L.click = f; } });
+const el = (id) => els[id] || (els[id] = mkEl(id));
+const sent = [], ls = {};
+const Online = { configured: () => true, SHARDS: 2, async list() { return { max: 12, servers: [{ m: 'airport', d: 'tdm', n: 1, c: 0 }] }; }, async join() { return { role: 'client' }; }, send(o) { sent.push(JSON.parse(o.data)); }, disconnect() {}, addListener(n, f) { ls[n] = f; } };
+const nt = { on: false, msgs: [], quit() {}, onMsg(m) { nt.msgs.push(m); }, onDrop() {} };
+const ctx = vm.createContext({ console, Math, JSON, Date, setInterval() { return 1; }, clearInterval() {}, setTimeout, clearTimeout, localStorage: { getItem() { return null; }, setItem() {} }, document: { readyState: 'complete', getElementById: el, createElement: () => { const e = mkEl('x' + made.length); made.push(e); return e; }, querySelectorAll: () => [] }, OnlineNet: Online, Promise });
+ctx.window = ctx; ctx.NT = nt; vm.runInContext(src, ctx);
+const wait = (ms = 10) => new Promise((r) => setTimeout(r, ms));
+const T = (n, f) => { try { f(); console.log('PASS', n); } catch (e) { console.log('FAIL', n, '\n  ', e.message); process.exitCode = 1; } };
+(async () => {
+  el('online-open').L.click(); el('lan-name').value = 'Ali'; await wait();
+  const btn = made.find((b) => b.textContent.includes('المطار'));
+  btn.L.click(); await wait();
+  T('بعد الدخول اتبعتت join', () => assert.ok(sent.some((m) => m.t === 'join' && m.name === 'Ali')));
+  const srvMsg = (o) => ls.msg({ id: 0, data: JSON.stringify(o) });
+  srvMsg({ t: 'lobby', players: [{ id: 1, name: 'Ali', team: 0 }], you: 1, cd: -1 });
+  T('لاعب لوحده: زرار ابدأ ظاهر ومتاح من غير عدّاد', () => { const s = el('lan-start'); assert.strictEqual(s.style.display, ''); assert.strictEqual(s.disabled, false); assert.strictEqual(s.textContent, 'ابدأ المباراة'); });
+  srvMsg({ t: 'lobby', players: [{ id: 1, name: 'Ali', team: 0 }, { id: 2, name: 'Sara', team: 1 }], you: 1, cd: 30 });
+  T('لاعبين: نفس الزرار ومعاه العدّاد', () => { const s = el('lan-start'); assert.strictEqual(s.disabled, false); assert.ok(/تلقائي بعد (29|30) ث/.test(s.textContent), s.textContent); });
+  srvMsg({ t: 'lobby', players: [{ id: 1, name: 'Ali', team: 0 }, { id: 2, name: 'Sara', team: 1 }], you: 2, cd: 20, live: 1 });
+  T('لما حد يدخل المباراة الزرار بيتحوّل لـ«دخول»', () => { assert.ok(el('lan-start').textContent.startsWith('دخول المباراة'), el('lan-start').textContent); assert.ok(/تلقائي بعد (19|20) ث/.test(el('lan-start').textContent)); });
+  el('lan-start').L.click();
+  T('الضغط بيبعت start مرة واحدة وبيقفل الزرار لحد ما السيرفر يدخّلنا', () => { assert.strictEqual(sent.filter((m) => m.t === 'start').length, 1); assert.strictEqual(el('lan-start').disabled, true); el('lan-start').L.click(); assert.strictEqual(sent.filter((m) => m.t === 'start').length, 1); });
+  srvMsg({ t: 'go', f: 0, map: 'airport', mode: 'tdm', players: [], br: 1 });
+  T('رسالة go بتروح لمنطق المباراة', () => assert.ok(nt.msgs.some((m) => m.t === 'go')));
+  console.log('lobby-ui OK');
+})().catch((e) => { console.log('FAIL', e.stack); process.exitCode = 1; });

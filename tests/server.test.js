@@ -12,7 +12,7 @@ function room(map, mode) {
   reset();
   const srv = new Match({}); srv.noTimer = true; srv.map = map; srv.mode = mode;
   const ps = [];
-  srv.connect = (name) => {
+  srv.connect = (name, opts) => {
     const L = {};
     const ws = { addEventListener(n, f) { (L[n] = L[n] || []).push(f); }, send(d) { const m = JSON.parse(d); if (m.t === 'msg') push({ to: ws.id, from: -1, m: JSON.parse(m.d) }); else ws.raw.push(m); }, close() {}, raw: [] };
     ws.id = srv.accept(ws);
@@ -20,6 +20,7 @@ function room(map, mode) {
     w.ws = ws; w.L = Object.assign(w.L, {}); ps.push(w);
     w.send = (o) => push({ to: 'srv', srv, from: ws.id, raw: JSON.stringify(o) });
     w.send({ t: 'join', name }); pump();
+    if (!opts || opts.start !== false) { w.send({ t: 'start' }); pump(); } // الردهة: اللاعب بيدوس «ابدأ» ويدخل المباراة
     return w;
   };
   srv.ps = ps;
@@ -32,7 +33,7 @@ const prox = (w, f) => w.get(`E.concat(AL).filter(o=>o.rp!=null&&(${f})).map(o=>
 // ---------- 1) الدخول وبدء المباراة ----------
 const S = room('airport', 'tdm');
 const P1 = S.connect('Ali');
-T('أول لاعب بيبدأ المباراة لوحده من غير ما حد يدوس ابدأ', () => { assert.strictEqual(P1.get('NT.on'), true); assert.strictEqual(P1.get('st'), 'play'); assert.strictEqual(S.status, 'play'); });
+T('أول لاعب بيبدأ المباراة لوحده لما يدوس ابدأ', () => { assert.strictEqual(P1.get('NT.on'), true); assert.strictEqual(P1.get('st'), 'play'); assert.strictEqual(S.status, 'play'); });
 T('السيرفر ملّى الفريقين بوتات (6 ضد 6) واللاعب هو مشغّلها', () => { assert.strictEqual(S.pl.length, 12); assert.strictEqual(bots(P1), 11); assert.strictEqual(S.runner, P1.ws.id); });
 T('الوقت 600 وسقف القتلات 30', () => { assert.strictEqual(P1.get('mt'), 600); assert.strictEqual(P1.get('WIN'), 30); });
 

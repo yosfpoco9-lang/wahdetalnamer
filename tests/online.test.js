@@ -40,7 +40,7 @@ const wait = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   // ملاحظة: كل لاعب بنسخة ناقل خاصة بيه (زي ما بيحصل على جهازين)
   const ps = []; const roles = []; const msgs = [];
-  const joinAs = (o, name) => { const log = []; o.addListener('msg', (e) => log.push(JSON.parse(e.data))); msgs.push(log); o.send({ data: JSON.stringify({ t: 'join', name }) }); };
+  const joinAs = (o, name) => { const log = []; o.addListener('msg', (e) => log.push(JSON.parse(e.data))); msgs.push(log); o.send({ data: JSON.stringify({ t: 'join', name }) }); o.send({ data: JSON.stringify({ t: 'start' }) }); };
   for (let i = 0; i < 13; i++) { const o = load(); const r = await o.quick('desert', 'tdm'); ps.push(o); roles.push(r.role); joinAs(o, 'p' + i); }
   await wait(40);
   assert.deepStrictEqual(roles, Array(13).fill('client'), 'مفيش لاعب مضيف: الكل عملاء');
