@@ -1,11 +1,12 @@
 // اختبار حدود التصادم: بيقارن أبعاد كل مجسم (models.js) بصناديق التصادم الحقيقية المكتوبة في game.js
-// (المقاتلة صناديقها في hangar.js · مجسمات المطار الجديد مش من models.js، وتصادمها في airport.js واتختبر في tests/airport.test.js)
+// (المقاتلة صناديقها في hangar.js · الخزان في port.js · مجسمات المطار الجديد مش من models.js، وتصادمها في airport.js واتختبر في tests/airport.test.js)
 // لو غيّرت شكل مجسم أو صندوقه وبقى فيه جزء بيعدّي منه اللاعب، الاختبار بيقع وبيقولك أنهي جزء.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { MD, worldBoxes } = require('./models-stub.js');
 const ROOT = process.argv[2] || path.resolve(__dirname, '..');
 const game = fs.readFileSync(path.join(ROOT, 'www/game.js'), 'utf8');
 const hangar = fs.readFileSync(path.join(ROOT, 'www/hangar.js'), 'utf8');   // المقاتلة بتتحط في الحظيرة (hangar.js)
+const port = fs.readFileSync(path.join(ROOT, 'www/port.js'), 'utf8');       // الخزان بيتحط في الميناء (port.js)
 const R = .5, HEAD = 1.9;                      // نص قطر اللاعب، وارتفاع تحته اللاعب يعدّي (y0)
 
 function fn(name) {
@@ -22,8 +23,8 @@ function boxesOf(re, vars, origin, src = game) {
 }
 const P0 = { px: 0, pz: 0, x: 0, z: 0, r: 4.5 };
 const models = {
-  fighter: [() => MD.fighter(), boxesOf(/const jet = \(px, pz\) => \{ const g = MD\.fighter\(\); fin\(g, px, pz\); OB\.push\((.*?)\) \};/, P0, [0, 0], hangar)],
-  tank: [() => MD.tank(4.5, 9), boxesOf(/fin\(MD\.tank\(r,9\),x,z\);OB\.push\((.*?)\)\};/, P0, [0, 0])],
+  fighter: [() => MD.fighter(), boxesOf(/const jet = \(px, pz\) => \{\s*const g = MD\.fighter\(\);\s*fin\(g, px, pz\);\s*OB\.push\((.*?)\);\s*\};/s, P0, [0, 0], hangar)],
+  tank: [() => MD.tank(4.5, 9), boxesOf(/fin\(MD\.tank\(r, 9\), x, z\);\s*OB\.push\((.*?)\);\s*\};/s, P0, [0, 0], port)],
 };
 let ok = 0, bad = 0;
 for (const [name, [mk, boxes]] of Object.entries(models)) {

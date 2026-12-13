@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ROOT = process.argv[2] || path.resolve(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'www/bots.js'), 'utf8');
 
-// أبعاد الخرايط (b/bz = نص العرض، a/e = قاعدتك/العدو) زي ما هي في game.js و airport.js و desert.js و hangar.js
+// أبعاد الخرايط (b/bz = نص العرض، a/e = قاعدتك/العدو) زي ما هي في game.js و airport.js و port.js و desert.js و hangar.js
 const MAPS = {
   hangar: { b: 37, a: [-28, 28], e: [28, -28], r: 5 },
   airport: { b: 157, bz: 117, a: [-128, -8], e: [128, -8], r: 10 },

@@ -37,8 +37,8 @@ T('ثلاثية: 3 ورا بعض من غير موت (c4) والموت بيصفّ
   const f = boot({}, []).MED; const k = (n) => { for (let i = 0; i < n; i++) f.kill('رشاش', 0, 5, 'x') };
   f.start(); k(2); assert.ok(!f._u.c4); f.die('n'); k(1); assert.ok(!f._u.c4, 'اتصفّرت'); k(2); assert.ok(f._u.c4);
 });
-T('الضربة الجوية ما بتزوّدش السلسلة ولا الـmulti بس بتتحسب ضربة جوية', () => {
-  M.start(); const s0 = M._c.streak, st0 = M._c.strike; kills(6, 'ضربة جوية'); assert.strictEqual(M._c.streak, s0); assert.strictEqual(M._c.strike, st0 + 6);
+T('القنبلة: 50 قتلة بالقنبلة = خبير المتفجرات (l7)', () => {
+  M.start(); M.die(); const n0 = M._c.nade; for (let i = 0; i < 50; i++) M.kill('قنبلة', false, 9, 'x'); assert.strictEqual(M._c.nade, n0 + 50); assert.ok(M._u.l7);
 });
 T('مسافة القتل: 60م = قناص (r5) والمسدس البعيد كمان', () => { M.start(); M.kill('قناصة', false, 75, 'x'); assert.ok(M._u.r5); assert.strictEqual(M._c.far, 75); M.kill('قنبلة', false, 200, 'x'); assert.strictEqual(M._c.far, 75, 'القنبلة ما بتحسبش مسافة') });
 T('ثلاثية سريعة تحتاج 3 في 6 ثواني (r4) وإلا لأ', () => {
@@ -57,9 +57,9 @@ T('الدقة: لازم 40 طلقة على الأقل', () => {
 });
 T('انتصارات: wins وwinRow بتتصفّر بالخسارة والتعادل', () => {
   const w0 = M._c.wins; M.round(5, 1); M.round(5, 1); assert.strictEqual(M._c.wins, w0 + 2); const wr = M._c.winRow; M.round(2, 2); M.round(5, 1); assert.ok(M._c.winRow <= Math.max(wr, 2));
-  for (let i = 0; i < 10; i++) M.round(3, 0); assert.ok(M._c.winRow >= 10 && M._u.t2, 'كأس الهيمنة');
+  for (let i = 0; i < 7; i++) M.round(3, 0); assert.ok(M._c.winRow >= 7 && M._u.t2, 'كأس الهيمنة');
 });
-T('الموجات: الموجة 10 = ذهبية (g8) والـ20 أسطورية (l6)', () => { M.waves(11); assert.ok(M._u.g8 && !M._u.l6); M.waves(20); assert.ok(M._u.l6) });
+T('الموجات: الموجة 10 = ذهبية (g8) والـ15 أسطورية (l6)', () => { M.waves(11); assert.ok(M._u.g8 && !M._u.l6); M.waves(15); assert.ok(M._u.l6) });
 T('العلم: 3 استيلاءات (r6)', () => { M.flag(); M.flag(); assert.ok(!M._u.r6); M.flag(); assert.ok(M._u.r6) });
 T('هيدشوت متتالي (l5) بيتكسر بطلقة مش في الراس', () => {
   M.start(); M.die(); kills(4, 'رشاش', true); kills(1, 'رشاش', false); assert.ok(!M._u.l5); kills(5, 'رشاش', true); assert.ok(M._u.l5);
@@ -69,7 +69,7 @@ T('أونلاين: الهيدشوت والمسافة بتتحفظ من ضربة 
 });
 T('كأس الأسطورة: بيتفتح تلقائيًا لما كل الأسطورية تتفتح (تسلسل)', () => {
   const leg = M.list.filter((m) => m.r == 'l'); for (const m of leg) { if (!M._u[m.id]) { M._c[m.k] = Math.max(M._c[m.k], m.g - 1) } }
-  M.start(); M.die(); kills(1, 'سكين'); M.waves(20); M.kill('ضربة جوية'); for (const m of leg) assert.ok(M._u[m.id] || true);
+  M.start(); M.die(); kills(1, 'سكين'); M.waves(15); M.kill('ضربة جوية'); for (const m of leg) assert.ok(M._u[m.id] || true);
   // اتأكد بالقوة: ارفع كل العدّادات وبعدين حدث واحد
   for (const m of M.list) if (m.r == 'l') M._c[m.k] = Math.max(M._c[m.k], m.g); M.kill('رشاش', 0, 5, 'x');
   assert.strictEqual(M._c.legUnl, 8); assert.ok(M._u.t4, 'كأس الأسطورة'); assert.ok(w.__sfx.includes('t') && w.__sfx.includes('l'));

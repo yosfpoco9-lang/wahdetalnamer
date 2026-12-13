@@ -5,7 +5,7 @@ const T = (n, f) => { try { f(); console.log('PASS', n); } catch (e) { console.l
 
 /* ---------- aim ---------- */
 function aimWorld() {
-  const ctx = vm.createContext({ Math, console });
+  const ctx = vm.createContext({ Math, console, document: { getElementById() { return null } } });   // aim.js بيلمس #cx (الكروسهير) في الـDOM
   ctx.window = ctx;
   vm.runInContext(`
    const V=(x=0,y=0,z=0)=>({x,y,z,clone(){return V(this.x,this.y,this.z)},normalize(){const l=Math.hypot(this.x,this.y,this.z)||1;return V(this.x/l,this.y/l,this.z/l)}});
@@ -21,18 +21,18 @@ function aimWorld() {
 const A = aimWorld();
 const frame = (dt = .12) => A(`AIM.tick(${dt});AIM.f`);
 T('من غير عدو: الحساسية عادية', () => { A('E=[]'); assert.strictEqual(frame(), 1) });
-T('عدو قدام الكروسهير: تبطيء (خفيفة .55)', () => { A('E=[en(0,-30)]'); assert.strictEqual(frame(), .55) });
+T('عدو قدام الكروسهير: تبطيء (خفيفة .5)', () => { A('E=[en(0,-30)]'); assert.strictEqual(frame(), .5) });
 T('عدو بعيد عن النص (30 درجة): مفيش تبطيء', () => { A('E=[en(-30*Math.sin(.52)*2,-30)]'); assert.strictEqual(frame(), 1) });
 T('عدو ورا حاجة: مفيش تبطيء', () => { A('E=[en(0,-30)];wall=10'); assert.strictEqual(frame(), 1); A('wall=null') });
 T('مقفولة (0): مفيش تبطيء', () => { A('E=[en(0,-30)];CFG.aim=0'); assert.strictEqual(frame(), 1) });
-T('القوية: تبطيء أكتر ومخروط أوسع (6 درجات)', () => { A('CFG.aim=2;E=[en(-30*Math.tan(.1),-30)]'); assert.strictEqual(frame(), .4); A('CFG.aim=1'); assert.strictEqual(frame(), 1, 'الخفيفة مخروطها أضيق') });
+T('القوية: تبطيء أكتر ومخروط أوسع (11 درجة مقابل 7)', () => { A('CFG.aim=2;E=[en(-30*Math.tan(.157),-30)]'); assert.strictEqual(frame(), .32); A('CFG.aim=1'); assert.strictEqual(frame(), 1, 'الخفيفة مخروطها أضيق') });
 T('القوية + ضرب: بتسحب الكاميرا ناحية العدو', () => {
   A('CFG.aim=2;E=[en(-30*Math.tan(.08),-30)];fireHeld=1;yaw=0;pitch=0'); const y0 = A('yaw'); for (let i = 0; i < 10; i++) frame(.1);
   const y1 = A('yaw'); assert.ok(y1 > y0 && y1 <= .0801 + 1e-6, 'yaw=' + y1);  // العدو شمال → yaw موجب
 });
-T('الخفيفة مش بتسحب، وبتسحب بس لو بتضرب', () => { A('CFG.aim=1;fireHeld=1;yaw=0;E=[en(-30*Math.tan(.05),-30)]'); frame(.1); frame(.1); assert.strictEqual(A('yaw'), 0); A('CFG.aim=2;fireHeld=0'); frame(.1); frame(.1); assert.strictEqual(A('yaw'), 0) });
+T('السحب بيحصل بس وأنت بتضرب (الخفيفة والقوية)، ومش بيحصل وأنت ساكت', () => { A('CFG.aim=1;fireHeld=1;yaw=0;E=[en(-30*Math.tan(.05),-30)]'); frame(.1); frame(.1); const y = A('yaw'); assert.ok(y > 0 && y <= .0501 + 1e-6, 'yaw=' + y); A('CFG.aim=2;fireHeld=0'); for (let i = 0; i < 5; i++) frame(.1); A('yaw=0'); for (let i = 0; i < 3; i++) frame(.1); assert.strictEqual(A('yaw'), 0, 'بعد 0.3 ث من آخر ضرب لازم يقف السحب') });
 T('في عربية أو ميت: مفيش مساعدة', () => { A('CFG.aim=1;fireHeld=0;E=[en(0,-30)];vm=1'); assert.strictEqual(frame(), 1); A('vm=0;dead=1'); assert.strictEqual(frame(), 1); A('dead=0') });
-T('العدو اتقتل (اتشال من E): بيرجع 1 فورًا', () => { A('E=[en(0,-30)]'); assert.strictEqual(frame(), .55); A('E=[]'); assert.strictEqual(frame(.01), 1) });
+T('العدو اتقتل (اتشال من E): بيرجع 1 فورًا', () => { A('CFG.aim=1;E=[en(0,-30)]'); assert.strictEqual(frame(), .5); A('E=[]'); assert.strictEqual(frame(.01), 1) });
 
 /* ---------- layout ---------- */
 function layoutWorld(store) {
