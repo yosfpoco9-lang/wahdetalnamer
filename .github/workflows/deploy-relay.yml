@@ -7,10 +7,27 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      T2: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
+      T3: ${{ secrets.CLOUDFLARE_API_TOKEN_3 }}
     steps:
       - uses: actions/checkout@v4
+      # الحساب الأول (الأساسي)
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: server
+      # حسابات إضافية: بتتنشر بس لو الأسرار موجودة (CLOUDFLARE_API_TOKEN_2 / CLOUDFLARE_ACCOUNT_ID_2 وهكذا)
+      - uses: cloudflare/wrangler-action@v3
+        if: ${{ env.T2 != '' }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_2 }}
+          workingDirectory: server
+      - uses: cloudflare/wrangler-action@v3
+        if: ${{ env.T3 != '' }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_3 }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_3 }}
           workingDirectory: server
