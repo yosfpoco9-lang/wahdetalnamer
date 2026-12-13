@@ -27,6 +27,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_2 }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_2 }}
           workingDirectory: server
+          command: deploy --config wrangler.fresh.toml
       - uses: cloudflare/wrangler-action@v3
         if: ${{ env.T3 != '' }}
         continue-on-error: true
@@ -34,3 +35,4 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN_3 }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID_3 }}
           workingDirectory: server
+          command: deploy --config wrangler.fresh.toml
